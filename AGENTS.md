@@ -42,8 +42,8 @@ Build commands: see `BUILDING.md`.
 - The 640×480 panel has Nintendo-style BA YX labels (A right, B bottom);
   SDL positional A is the south button, so the port swaps A/B and X/Y.
 - Publishing is done with the official `gizlet-publish.py` (skill) using a
-  hosted `gizlet.io/<handle>/<slug>`; slug is `wiliwili-gizlet` (fallback
-  `wiliwili`). Do not upload without the owner's confirmation.
+  hosted `gizlet.io/yuuki-rin/wiliwili` (owner handle `Yuuki-Rin`; the key is
+  lower case). Do not upload without the owner's confirmation.
 - Store screenshots must be real 4:3 captures at 1024×768 (not upscaled
   640×480 photos); cover is `store/cover.png` 1920×1080.
 

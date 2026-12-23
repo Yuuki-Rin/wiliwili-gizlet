@@ -1,7 +1,7 @@
 id = "io.github.gizlet-ports.wiliwili"
 name = "wiliwili"
 version = "0.1.2"
-hosted = "gizlet.io/hora/wiliwili-gizlet"
+hosted = "gizlet.io/yuuki-rin/wiliwili"
 kind = "app"
 category = "app"
 subcategories = ["media"]
