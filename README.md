@@ -78,6 +78,8 @@ sha256 26969f0f6721039d30950c31e9fc642e7b2313680e62b4a45c8e3dc44a516189
 - 还没上架 Gizlet Store（需要封面/截图等商店素材）；包里的 `id`
   `io.github.gizlet-ports.wiliwili` 是暂定值，正式发布前可改（安装后再改会丢存档）。
 - 未做 xdg-open 配置目录打开、DLNA 等桌面附带功能的适配。
+- 没有网页版：wiliwili 是原生视频客户端（依赖 mpv 与掌机图形栈），无法在浏览器中运行，
+  因此不提供 web 包。
 
 ## 目录
 
