@@ -1,0 +1,68 @@
+id = "io.github.gizlet-ports.wiliwili"
+name = "wiliwili"
+version = "0.1.2"
+kind = "app"
+category = "app"
+subcategories = ["media"]
+runtime = 1
+description = "wiliwili is xfangfang's open-source third-party Bilibili client (github.com/xfangfang/wiliwili). This community port brings it to Gizlet OS handhelds (Allwinner H700 / RG35XX Pro) with QR login and 720P/480P software-decoded playback."
+descriptions = { zh-CN = "wiliwili 是 xfangfang 开发的第三方哔哩哔哩客户端（github.com/xfangfang/wiliwili）。本包是社区制作的 Gizlet OS 掌机（Allwinner H700 / RG35XX Pro）开源移植版，支持扫码登录与 720P/480P 软解播放。" }
+color = "#FB7299"
+license = "GPL-3.0-only"
+icon = "icon.png"
+cover = "store/cover.png"
+
+[names]
+zh-CN = "wiliwili"
+
+[links]
+website = "https://github.com/xfangfang/wiliwili"
+
+[about]
+en = "store/about.en.md"
+zh-CN = "store/about.zh-CN.md"
+
+[[controls]]
+button = "dpad"
+action = "Move focus and navigate lists"
+actions = { zh-CN = "移动焦点、切换列表项" }
+
+[[controls]]
+button = "a"
+action = "Confirm, open, play or pause"
+actions = { zh-CN = "确认、进入或播放/暂停" }
+
+[[controls]]
+button = "b"
+action = "Back / return to the previous page"
+actions = { zh-CN = "返回上一页" }
+
+[[controls]]
+button = "x"
+action = "Refresh or switch view; toggle danmaku while playing"
+actions = { zh-CN = "刷新或切换视图；播放时开关弹幕" }
+
+[[controls]]
+button = "y"
+action = "Switch tabs or show video info; toggle the player OSD"
+actions = { zh-CN = "切换标签页或显示信息；播放时开关 OSD" }
+
+[[controls]]
+button = "l"
+action = "Previous item; rewind while playing"
+actions = { zh-CN = "上一项；播放时快退" }
+
+[[controls]]
+button = "r"
+action = "Next item; fast-forward while playing"
+actions = { zh-CN = "下一项；播放时快进" }
+
+[[controls]]
+button = "start"
+action = "Open the video quality selector while playing"
+actions = { zh-CN = "播放时打开清晰度选择" }
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+entry = "bin/launch"

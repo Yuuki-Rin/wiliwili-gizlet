@@ -1,0 +1,149 @@
+--- a/library/borealis/library/lib/platforms/sdl/sdl_ime.cpp
++++ b/library/borealis/library/lib/platforms/sdl/sdl_ime.cpp
+@@ -147,7 +147,7 @@
+         // 更新输入法条位置
+         dialog->getLayoutEvent()->subscribe([scale](Point p) {
+ #ifndef PS4
+-            const SDL_Rect rect = {(int)(p.x* scale), (int)(p.y * scale), 100, 20};
++            SDL_Rect rect = {(int)(p.x* scale), (int)(p.y * scale), 100, 20};
+             SDL_SetTextInputRect(&rect);
+ #endif
+         });
+--- a/wiliwili/source/utils/config_helper.cpp
++++ b/wiliwili/source/utils/config_helper.cpp
+@@ -114,6 +114,22 @@
+ #define WILI_DNS_CACHE_TIMEOUT 60000
+ #endif
+ 
++#ifdef GIZLET_PORT
++// Gizlet OS handheld defaults: 640x480 screen / 960x544 logical UI, software decoding
++#undef WILI_WINDOW_WIDTH_DEFAULT
++#undef WILI_WINDOW_HEIGHT_DEFAULT
++#undef WILI_UI_SCALE_DEFAULT
++#undef WILI_VIDEO_QUALITY_DEFAULT
++#undef WILI_VIDEO_QUALITY_LANDSCAPE_MAX
++#undef WILI_VIDEO_QUALITY_PORTRAIT_MAX
++#define WILI_WINDOW_WIDTH_DEFAULT 960
++#define WILI_WINDOW_HEIGHT_DEFAULT 544
++#define WILI_UI_SCALE_DEFAULT 0
++#define WILI_VIDEO_QUALITY_DEFAULT 64
++#define WILI_VIDEO_QUALITY_LANDSCAPE_MAX 64
++#define WILI_VIDEO_QUALITY_PORTRAIT_MAX 64
++#endif
++
+ using namespace brls::literals;
+ 
+ std::unordered_map<SettingItem, ProgramOption> ProgramConfig::SETTING_MAP = {
+@@ -142,7 +158,11 @@
+     {SettingItem::APP_THEME, {"app_theme", {"auto", "light", "dark"}, {}, 0}},
+     {SettingItem::APP_RESOURCES, {"app_resources", {}, {}, 0}},
+     {SettingItem::APP_UI_SCALE, {"app_ui_scale", {"544p", "720p", "900p", "1080p"}, {}, WILI_UI_SCALE_DEFAULT}},
+-    {SettingItem::KEYMAP, {"keymap", {"xbox", "ps", "keyboard"}, {}, 0}},
++#ifdef GIZLET_PORT
++    {SettingItem::KEYMAP, {"keymap", {"xbox", "ps", "keyboard", "switch"}, {}, 3}},
++#else
++    {SettingItem::KEYMAP, {"keymap", {"xbox", "ps", "keyboard", "switch"}, {}, 0}},
++#endif
+     {SettingItem::HOME_WINDOW_STATE, {"home_window_state", {}, {}, 0}},
+     {SettingItem::DLNA_IP, {"dlna_ip", {}, {}, 0}},
+     {SettingItem::DLNA_NAME, {"dlna_name", {}, {}, 0}},
+@@ -170,7 +190,13 @@
+     {SettingItem::SHORTCUT_VIDEO_PAUSE, {"shortcut_video_pause", {}, {}, 0}},
+ 
+     /// bool
++#ifdef GIZLET_PORT
++    // RG35XX Pro / H700 has the Nintendo-labelled (BAYX) layout: SDL's positional
++    // A (south) is the physical B key. Swap logical A/B and X/Y so on-screen hints match.
++    {SettingItem::APP_SWAP_ABXY, {"app_swap_abxy", {}, {}, 1}},
++#else
+     {SettingItem::APP_SWAP_ABXY, {"app_swap_abxy", {}, {}, 0}},
++#endif
+     {SettingItem::GAMEPAD_VIBRATION, {"gamepad_vibration", {}, {}, 1}},
+ #if defined(IOS) || defined(__PSV__)
+     {SettingItem::HIDE_BOTTOM_BAR, {"hide_bottom_bar", {}, {}, 1}},
+@@ -178,7 +204,7 @@
+     {SettingItem::HIDE_BOTTOM_BAR, {"hide_bottom_bar", {}, {}, 0}},
+ #endif
+     {SettingItem::HIDE_FPS, {"hide_fps", {}, {}, 1}},
+-#if defined(__APPLE__) || !defined(NDEBUG)
++#if !defined(GIZLET_PORT) && (defined(__APPLE__) || !defined(NDEBUG))
+     // mac使用原生全屏按钮效果更好，不通过软件来控制
+     // win32 debug 模式不全屏，调试时会挡住 vs
+     {SettingItem::FULLSCREEN, {"fullscreen", {}, {}, 0}},
+@@ -241,9 +267,9 @@
+     },
+     {SettingItem::PLAYER_VOLUME, {"player_volume", {}, {}, 0}},
+     {SettingItem::TEXTURE_CACHE_NUM, {"texture_cache_num", {}, {}, 0}},
+-    {SettingItem::VIDEO_QUALITY, {"video_quality", {}, {}, 116}},
+-    {SettingItem::VIDEO_QUALITY_LANDSCAPE_MAX, {"video_quality_landscape_max", {}, {}, 128}},
+-    {SettingItem::VIDEO_QUALITY_PORTRAIT_MAX, {"video_quality_portrait_max", {}, {}, 128}},
++    {SettingItem::VIDEO_QUALITY, {"video_quality", {}, {}, WILI_VIDEO_QUALITY_DEFAULT}},
++    {SettingItem::VIDEO_QUALITY_LANDSCAPE_MAX, {"video_quality_landscape_max", {}, {}, WILI_VIDEO_QUALITY_LANDSCAPE_MAX}},
++    {SettingItem::VIDEO_QUALITY_PORTRAIT_MAX, {"video_quality_portrait_max", {}, {}, WILI_VIDEO_QUALITY_PORTRAIT_MAX}},
+     {SettingItem::IMAGE_REQUEST_THREADS,
+      {"image_request_threads",
+ #if defined(__SWITCH__) || defined(__PSV__)
+@@ -1078,11 +1104,17 @@
+ #if defined(__PSV__) || defined(PS4)
+         brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_ps.ttf");
+ #else
++#ifdef GIZLET_PORT
++        std::string icon = getSettingItem(SettingItem::KEYMAP, std::string{"switch"});
++#else
+         std::string icon = getSettingItem(SettingItem::KEYMAP, std::string{"xbox"});
++#endif
+         if (icon == "xbox") {
+             brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_xbox.ttf");
+         } else if (icon == "ps") {
+             brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_ps.ttf");
++        } else if (icon == "switch") {
++            brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_switch.ttf");
+         } else {
+             brls::Application::setHintsLiteMode(true);
+             if (getBoolOption(SettingItem::APP_SWAP_ABXY)) {
+--- a/wiliwili/source/main.cpp
++++ b/wiliwili/source/main.cpp
+@@ -10,6 +10,11 @@
+ */
+ 
+ #include <borealis.hpp>
++
++#ifdef GIZLET_PORT
++#include <csignal>
++static void gizletTermHandler(int) { brls::Application::quit(); }
++#endif
+ 
+ #include "utils/config_helper.hpp"
+ #include "utils/activity_helper.hpp"
+@@ -35,6 +40,11 @@
+ 
+     // Load cookies and settings
+     ProgramConfig::instance().init();
++
++#ifdef GIZLET_PORT
++    std::signal(SIGTERM, gizletTermHandler);
++    std::signal(SIGINT, gizletTermHandler);
++#endif
+ 
+     // Init the app and i18n
+     if (!brls::Application::init()) {
+@@ -100,6 +110,9 @@
+ 
+     brls::Logger::info("mainLoop done");
+ 
++#ifdef GIZLET_PORT
++    ProgramConfig::instance().save();
++#endif
+     // Cleanup curl and Check whether restart is required
+     ProgramConfig::instance().exit(argv);
+ 
+--- a/wiliwili/source/activity/setting_activity.cpp
++++ b/wiliwili/source/activity/setting_activity.cpp
+@@ -504,6 +504,7 @@
+                              "wiliwili/setting/app/others/keymap/xbox"_i18n,
+                              "wiliwili/setting/app/others/keymap/ps"_i18n,
+                              "wiliwili/setting/app/others/keymap/keyboard"_i18n,
++                             "wiliwili/setting/app/others/keymap/switch"_i18n,
+                          },
+                          keyIndex, [](int data) {
+                              if (keyIndex == data) return false;
