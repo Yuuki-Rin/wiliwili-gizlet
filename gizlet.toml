@@ -11,6 +11,7 @@ color = "#FB7299"
 license = "GPL-3.0-only"
 icon = "icon.png"
 cover = "store/cover.png"
+screenshots = ["store/screenshots/01-hot.png", "store/screenshots/02-hot.png", "store/screenshots/03-gizlet-poster-4x3.png"]
 
 [names]
 zh-CN = "wiliwili"
