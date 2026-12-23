@@ -11,6 +11,10 @@
 这一版尚待真机确认。构建机上的 Xvfb（Mesa llvmpipe，OpenGL ES 3.2）
 无头烟雾测试已通过：能进入简体中文主界面、收到 SIGTERM 后正常退出并保存配置。
 
+**Gizlet Store 页面：** <https://gizlet.io/hora/wiliwili-gizlet>
+（2026-12-23 已发布，stable 指向 `v0.1.2-dev.1`。可见性：`published`，仍在等编辑审核收录到 Explore；
+当前 3 张截图是临时占位：热门页 ×2 + 4:3 海报，待补真实多页截图后再替换。）
+
 ## 安装
 
 发布包（约 18.3 MiB）：
