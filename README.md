@@ -17,15 +17,31 @@
 
 **GitHub 仓库：** <https://github.com/Yuuki-Rin/wiliwili-gizlet>
 （独立仓库，不是 fork；只提交源码、补丁、构建脚本、商店元数据，不提交构建产物。
-推送 main 后，GitHub Actions 的 `build-gizlet` 会在 `ubuntu-24.04-arm` 上构建并上传
-`.gzl` 到 artifact；不会自动上传到 Gizlet Store。）
+已绑定到 hosted gizlet：推送 main 后，GitHub Actions 的 `build-gizlet` 会在
+`ubuntu-24.04-arm` 上构建，并通过 Gizlet 共享的 `hosted-build.yml` 自动上传为下一个
+**dev** 构建（`v0.1.2-dev.N`）；**不会自动切 stable**，stable 仍需手动切换或回滚。）
 
 ## 从 GitHub Actions 构建
 
-1. 打开 <https://github.com/Yuuki-Rin/wiliwili-gizlet/actions>，选最新的 `build-gizlet` 运行记录。
-2. 成功后在该次运行页面的 **Artifacts** 下载 `wiliwili-gizlet-<commit>.zip`，解压得到 `.gzl`。
-3. 按下面的「安装」把 `.gzl` 放进 TF1 的 `GIZLETDATA/apps/`，或执行
-   `gizlet-publish.py upload` 上传到现有 hosted gizlet。
+1. 把改动推到 `main`（或合并 PR）。`build-gizlet` 自动构建；成功后 `upload` job 把
+   `gizlet-packages` 里的 `.gzl`、商店文件上传为下一个 dev 构建，Gizlet 编号并返回
+   `v0.1.2-dev.N`（`upload` job 的日志里能看到 build/tag；也可用 `gizlet-publish.py status`）。
+2. 仍可在该次运行页面的 **Artifacts** 下载 `gizlet-packages` zip（内含 `.gzl`）。
+   需要手动安装时，按下面的「安装」放进 TF1 的 `GIZLETDATA/apps/`。
+3. 确认 dev 版没问题后，手动切 stable（二选一）：
+   - 控制台：<https://gizlet.io/account#gizlets> → wiliwili → 选择刚生成的构建设为 stable；
+   - 本机：`python ...\gizlet-publish.py stable --build N`（或 `--tag v0.1.2-dev.N`）。
+   stable 不会随 push 自动切换；回滚也用 `stable --build <上一个>`。
+
+注意事项：
+- 每次 push `main` 都会上传一个新的 dev 构建（每天上限 50 个构建）；PR 和
+  `workflow_dispatch` 只构建，不自动上传（upload job 有 `if` 限制）。
+- hosted CI 用 GitHub OIDC（`id-token: write`）认证，仓库里不需要放任何 Gizlet 密钥；
+  `gizlet.toml` 的 `hosted` 和包 ID 必须保持不变。
+- 发新版代码时先把 `gizlet.toml` 的 `version` 升一个（如 `0.1.3`），否则一直发布
+  `0.1.2-dev.N`；这不会改变已注册的包 ID。
+- Gizlet Store 页面的可见性仍是 `published / awaiting editorial approval`，进入 Explore
+  列表要等 Gizlet 编辑审核，不是 GitHub 能控制的。
 
 CI 流程（详见 [`ci/build.sh`](ci/build.sh) 与 [`.github/workflows/build-gizlet.yml`](.github/workflows/build-gizlet.yml)）：
 克隆上游 wiliwili 固定 commit `88e5876` 与子模块 → 应用 `patches/gizlet-port.patch` →
@@ -117,7 +133,7 @@ ci/build.sh                    GitHub Actions / 本地 arm64 构建入口
 ci/build-deps.sh               编译 FFmpeg / libplacebo / libmpv
 ci/build-wiliwili.sh           拉取上游固定 commit、打补丁并编译 wiliwili
 ci/stage.py                    按 Runtime 1 白名单组装 stage 并校验依赖闭包
-.github/workflows/build-gizlet.yml  ARM64 CI：构建并上传 .gzl artifact
+.github/workflows/build-gizlet.yml  ARM64 CI：构建 artifact，并在 push main 时上传 dev 构建
 tools/pack_gzl.py              stage → .gzl 打包脚本（Python 3.11+）
 dist/…-lite.gzl                可安装包
 BUILDING.md                    构建环境、步骤与验证记录

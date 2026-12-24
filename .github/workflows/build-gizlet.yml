@@ -1,5 +1,11 @@
 name: build-gizlet
 
+# Builds the aarch64 .gzl on GitHub's ARM64 runner and (on a push to main,
+# once the repository is bound to the hosted gizlet in gizlet.io) uploads it
+# as the next dev build through Gizlet's shared hosted-build workflow.
+# Stable is NOT switched automatically: use `gizlet-publish.py stable
+# --tag <tag>` or the publish console afterwards.
+
 on:
   push:
     branches: [main]
@@ -47,7 +53,21 @@ jobs:
       - name: Upload the Gizlet package
         uses: actions/upload-artifact@v4
         with:
-          name: wiliwili-gizlet-${{ github.sha }}
+          # gizlet/.github's hosted-build.yml looks for this artifact name.
+          name: gizlet-packages
           path: dist/*.gzl
           if-no-files-found: error
+          overwrite: true
           retention-days: 14
+
+  # Uses GitHub OIDC (id-token: write) to upload the artifact above as the
+  # next dev build of gizlet.io/yuuki-rin/wiliwili. Only pushes to the bound
+  # default branch may upload; PRs and manual runs only build.
+  upload:
+    name: Upload the dev build to Gizlet
+    needs: build
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    permissions:
+      contents: read
+      id-token: write
+    uses: gizlet/.github/.github/workflows/hosted-build.yml@latest

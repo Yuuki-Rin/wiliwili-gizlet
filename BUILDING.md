@@ -5,7 +5,12 @@
 - 仓库：<https://github.com/Yuuki-Rin/wiliwili-gizlet>，默认分支 `main`。
   workflow：`.github/workflows/build-gizlet.yml`，`on: push(main) / pull_request / workflow_dispatch`。
 - runner：`ubuntu-24.04-arm`（原生 ARM64，公开仓库免费）。超时 120 分钟，构建产物通过
-  `actions/upload-artifact@v4` 上传为 `wiliwili-gizlet-<commit>.zip`（内含 `dist/*.gzl`）。
+  `actions/upload-artifact@v4` 上传为 `gizlet-packages`（内含 `dist/*.gzl`）。
+- 仓库已绑定到 hosted gizlet：push `main` 时，构建成功后还有 `upload` job 调用
+  `gizlet/.github/.github/workflows/hosted-build.yml@latest`（job 权限
+  `id-token: write`），自动把 `gizlet-packages` 上传为下一个 **dev** 构建
+  `v0.1.2-dev.N`（编号由 Gizlet 分配）。PR 和 `workflow_dispatch` 不会上传。
+  **stable 不会自动切**，要手动执行 `gizlet-publish.py stable --build N` 或在控制台切换。
 - 入口脚本：`ci/build.sh`，和本地（Linux aarch64）用同一套：
   - `ci/build-deps.sh`：下载（校验 sha256）并构建 FFmpeg 7.1.1 最小功能集、libplacebo 7.360.1、
     libmpv 0.41.0，安装到 `.ci-work/deps`；参数与本文下方手工记录相同。
@@ -23,8 +28,9 @@
   然后 venv 里 `pip install meson==1.13.1 glad2==2.0.8`。
 - 说明：这个仓库**不存放** wiliwili 上游源码，也不提交 `.gzl` 构建产物；对应源码 =
   上游 commit + `patches/gizlet-port.patch` + 本仓库文件。GPL-3.0。
-- GitHub 构建完的 `.gzl` 下载后，仍需本机 `gizlet-publish.py upload` 才会到 store；
-  workflow 不绑定 Gizlet 发布。
+- 2026-12-24 晚绑定 GitHub 仓库 `Yuuki-Rin/wiliwili-gizlet` 到 hosted gizlet
+  （`gizlet-publish.py status` 显示 `GitHub: github.com/Yuuki-Rin/wiliwili-gizlet
+  (its pushes to the default branch upload dev builds)`）；workflow 增加 `upload` job。
 
 ## 构建机
 

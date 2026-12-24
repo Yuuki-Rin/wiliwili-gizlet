@@ -16,7 +16,7 @@ unofficial community port; keep the upstream credits and GPL notices visible.
 | `overlay/resources/i18n/` | The wiliwili i18n JSONs with `setting/app/others/keymap/switch = "Switch"` |
 | `store/` | Cover source + cover.png, about pages, screenshots |
 | `ci/` | GitHub Actions / arm64 build pipeline: deps, wiliwili, stage, pack |
-| `.github/workflows/build-gizlet.yml` | `ubuntu-24.04-arm` CI: builds and uploads the `.gzl` artifact |
+| `.github/workflows/build-gizlet.yml` | `ubuntu-24.04-arm` CI: builds the `.gzl` artifact; on push to `main` also uploads it as the next dev build via `hosted-build.yml` |
 | `dist/` | Built `.gzl` (ignored by Git) |
 | `BUILDING.md` | Build host, dependency versions, build flags, packaging and verification |
 
@@ -44,9 +44,12 @@ out because the system libSDL2 is used. Build entry point: `ci/build.sh`
 - The 640×480 panel has Nintendo-style BA YX labels (A right, B bottom);
   SDL positional A is the south button, so the port swaps A/B and X/Y.
 - GitHub repository: <https://github.com/Yuuki-Rin/wiliwili-gizlet> (standalone,
-  public, default branch `main`). Pushing to `main` runs the `build-gizlet`
-  workflow and uploads the `.gzl` as an artifact; it does NOT publish to Gizlet.
-  Store uploads still use `gizlet-publish.py upload` locally.
+  public, default branch `main`), bound to the hosted gizlet. Pushing to `main`
+  runs the `build-gizlet` workflow: `build` -> `upload` (OIDC via
+  `gizlet/.github/.github/workflows/hosted-build.yml@latest`) and the `.gzl`
+  becomes the next dev build `v0.1.2-dev.N`. PRs / `workflow_dispatch` build only.
+  `stable` is NOT switched automatically: use `gizlet-publish.py stable --build N`
+  or the publish console. Manual `gizlet-publish.py upload` remains possible.
 - Publishing is done with the official `gizlet-publish.py` (skill) using a
   hosted `gizlet.io/yuuki-rin/wiliwili` (owner handle `Yuuki-Rin`; the key is
   lower case). Do not upload without the owner's confirmation.
