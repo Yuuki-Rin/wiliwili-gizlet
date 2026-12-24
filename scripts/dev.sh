@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Developer entry points for the Gizlet wiliwili port.
 #
-# This repository is a port overlay: the full wiliwili source and the ARM64
-# build environment live on the build machine (see BUILDING.md). run/build
-# explain how to reach it; test validates the local package; package builds a
-# .gzl from a staged app tree.
+# This repository is a port overlay: upstream wiliwili source is fetched at a
+# pinned commit by ci/build.sh. run uses a local desktop build for preview;
+# build runs the same pipeline GitHub Actions uses (Linux aarch64); test
+# validates the local package; package builds a .gzl from a staged app tree.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,11 +20,8 @@ case "$cmd" in
     echo "Build on the ARM64 host (BUILDING.md) and install dist/*.gzl on the device."
     ;;
   build)
-    echo "build: wiliwili is compiled on the ARM64 build machine at 127.0.0.1:2222;"
-    echo "see BUILDING.md (cmake flags, GIZLET_PORT, meson deps)."
-    if [ "${GIZLET_BUILD_REMOTE:-0}" = "1" ]; then
-      ssh -p 2222 root@127.0.0.1 /root/wiliwili-build/scripts/run_ninja.sh
-    fi
+    echo "build: runs ci/build.sh (Linux aarch64; needs the packages and Python tools listed in BUILDING.md)."
+    exec bash "$ROOT/ci/build.sh"
     ;;
   test)
     python - <<'PY'

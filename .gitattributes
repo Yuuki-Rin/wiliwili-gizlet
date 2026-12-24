@@ -1,0 +1,7 @@
+# Keep shell scripts, patches and sources LF so they apply and run on GitHub's Linux runners.
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.jpg binary
+*.gzl binary
+

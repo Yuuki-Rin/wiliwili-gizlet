@@ -15,16 +15,18 @@ unofficial community port; keep the upstream credits and GPL notices visible.
 | `assets/keymap_switch.ttf` | Switch `keymap_switch.ttf` (from keymap_xbox.ttf, cmap glyphs A/B and X/Y swapped) |
 | `overlay/resources/i18n/` | The wiliwili i18n JSONs with `setting/app/others/keymap/switch = "Switch"` |
 | `store/` | Cover source + cover.png, about pages, screenshots |
+| `ci/` | GitHub Actions / arm64 build pipeline: deps, wiliwili, stage, pack |
+| `.github/workflows/build-gizlet.yml` | `ubuntu-24.04-arm` CI: builds and uploads the `.gzl` artifact |
 | `dist/` | Built `.gzl` (ignored by Git) |
 | `BUILDING.md` | Build host, dependency versions, build flags, packaging and verification |
 
-The full wiliwili source is **not** vendored here. It lives on the ARM64 build
-machine (`/root/wiliwili-build/src`, SSH `root@127.0.0.1:2222`, port forwarded
-through GameViewer). If the forward is down the source can be recreated:
-clone wiliwili `yoga` at `88e5876` with submodules (SDL/glfw submodules may be
-left out; the system libSDL2 is used), apply `patches/gizlet-port.patch`, copy
-`assets/keymap_switch.ttf` into `resources/font/` and overlay the i18n JSONs.
-Build commands: see `BUILDING.md`.
+The full wiliwili source is **not** vendored here. `ci/build-wiliwili.sh`
+clones upstream wiliwili at the pinned commit `88e5876` (yoga, v1.6.0), applies
+`patches/gizlet-port.patch`, copies `assets/keymap_switch.ttf` into
+`resources/font/` and overlays the i18n JSONs; the SDL/GLFW submodules are left
+out because the system libSDL2 is used. Build entry point: `ci/build.sh`
+(GitHub Actions uses the same script). Upstream repo:
+<https://github.com/xfangfang/wiliwili>.
 
 ## Key facts
 
@@ -41,6 +43,10 @@ Build commands: see `BUILDING.md`.
   SDL2, Mesa, ALSA or PipeWire (Runtime 1 provides them).
 - The 640×480 panel has Nintendo-style BA YX labels (A right, B bottom);
   SDL positional A is the south button, so the port swaps A/B and X/Y.
+- GitHub repository: <https://github.com/Yuuki-Rin/wiliwili-gizlet> (standalone,
+  public, default branch `main`). Pushing to `main` runs the `build-gizlet`
+  workflow and uploads the `.gzl` as an artifact; it does NOT publish to Gizlet.
+  Store uploads still use `gizlet-publish.py upload` locally.
 - Publishing is done with the official `gizlet-publish.py` (skill) using a
   hosted `gizlet.io/yuuki-rin/wiliwili` (owner handle `Yuuki-Rin`; the key is
   lower case). Do not upload without the owner's confirmation.

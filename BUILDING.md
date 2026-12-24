@@ -1,5 +1,31 @@
 # 构建与验证记录（0.1.2）
 
+## GitHub Actions（免费，公开仓库）
+
+- 仓库：<https://github.com/Yuuki-Rin/wiliwili-gizlet>，默认分支 `main`。
+  workflow：`.github/workflows/build-gizlet.yml`，`on: push(main) / pull_request / workflow_dispatch`。
+- runner：`ubuntu-24.04-arm`（原生 ARM64，公开仓库免费）。超时 120 分钟，构建产物通过
+  `actions/upload-artifact@v4` 上传为 `wiliwili-gizlet-<commit>.zip`（内含 `dist/*.gzl`）。
+- 入口脚本：`ci/build.sh`，和本地（Linux aarch64）用同一套：
+  - `ci/build-deps.sh`：下载（校验 sha256）并构建 FFmpeg 7.1.1 最小功能集、libplacebo 7.360.1、
+    libmpv 0.41.0，安装到 `.ci-work/deps`；参数与本文下方手工记录相同。
+  - `ci/build-wiliwili.sh`：`git clone` 上游 wiliwili（commit `88e5876bea9502d06f46a8656e3530684d3aaf7d`）
+    + 子模块（不初始化 borealis 的 SDL/GLFW 子模块）→ `git apply patches/gizlet-port.patch`
+    → 复制 `assets/keymap_switch.ttf` 与 `overlay/resources/i18n/` → cmake/ninja 构建。
+  - `ci/stage.py`：复制 `bin/launch`（由 `launch/launch.c` 在 CI 里用 gcc 编译）、
+    `bin/wiliwili`、`resources/`、`icon.png`；按 ELF `DT_NEEDED` 闭包只打包 Runtime 1
+    没有的 SONAME；拒绝打包 Runtime 1 的 libc/SDL2/EGL/ALSA 等；校验无未解析项。
+  - `tools/pack_gzl.py`：生成 `dist/<id>-<version>-<target>-<tier>.gzl`。
+- 依赖安装（workflow 中）：apt 安装 build-essential、cmake、ninja-build、pkg-config、patchelf、
+  git、curl、xz、zip、python3-venv、python3-jinja2 以及 libssl/libwebp/libfreetype/libjpeg/
+  libpng/zlib/libdrm/libgbm/libegl/libgles/libgl/libvulkan/libasound/libudev/libsdl2/libass/
+  libharfbuzz/libfribidi/libfontconfig/liblcms2/libcurl/libxml2/libbz2/liblzma 的开发包；
+  然后 venv 里 `pip install meson==1.13.1 glad2==2.0.8`。
+- 说明：这个仓库**不存放** wiliwili 上游源码，也不提交 `.gzl` 构建产物；对应源码 =
+  上游 commit + `patches/gizlet-port.patch` + 本仓库文件。GPL-3.0。
+- GitHub 构建完的 `.gzl` 下载后，仍需本机 `gizlet-publish.py upload` 才会到 store；
+  workflow 不绑定 Gizlet 发布。
+
 ## 构建机
 
 - `127.0.0.1:2222` 的 ARM64 Ubuntu 22.04.5 容器（主机名 `kubuntu`；

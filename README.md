@@ -15,6 +15,25 @@
 （2026-12-23 已发布，stable 指向 `v0.1.2-dev.1`。可见性：`published`，仍在等编辑审核收录到 Explore；
 当前 3 张截图是临时占位：热门页 ×2 + 4:3 海报，待补真实多页截图后再替换。）
 
+**GitHub 仓库：** <https://github.com/Yuuki-Rin/wiliwili-gizlet>
+（独立仓库，不是 fork；只提交源码、补丁、构建脚本、商店元数据，不提交构建产物。
+推送 main 后，GitHub Actions 的 `build-gizlet` 会在 `ubuntu-24.04-arm` 上构建并上传
+`.gzl` 到 artifact；不会自动上传到 Gizlet Store。）
+
+## 从 GitHub Actions 构建
+
+1. 打开 <https://github.com/Yuuki-Rin/wiliwili-gizlet/actions>，选最新的 `build-gizlet` 运行记录。
+2. 成功后在该次运行页面的 **Artifacts** 下载 `wiliwili-gizlet-<commit>.zip`，解压得到 `.gzl`。
+3. 按下面的「安装」把 `.gzl` 放进 TF1 的 `GIZLETDATA/apps/`，或执行
+   `gizlet-publish.py upload` 上传到现有 hosted gizlet。
+
+CI 流程（详见 [`ci/build.sh`](ci/build.sh) 与 [`.github/workflows/build-gizlet.yml`](.github/workflows/build-gizlet.yml)）：
+克隆上游 wiliwili 固定 commit `88e5876` 与子模块 → 应用 `patches/gizlet-port.patch` →
+覆盖 Switch 字体和 i18n → 源码编译 FFmpeg 7.1.1（最小功能集）、libplacebo 7.360.1、
+libmpv 0.41.0 → `cmake`/`ninja` wiliwili（SDL2 + GLES2 + EGL + `GIZLET_PORT`）→
+`ci/stage.py` 只打包 Runtime 1 没有的库 → `tools/pack_gzl.py` 生成 `dist/*.gzl`。
+不需要本地的编译机信息，全部在 runner 上完成。
+
 ## 安装
 
 发布包（约 18.3 MiB）：
@@ -79,8 +98,8 @@ sha256 26969f0f6721039d30950c31e9fc642e7b2313680e62b4a45c8e3dc44a516189
 - 没有后台音频：Fn 退出就停止播放。
 - 键位图标与“键位交换”已按 RG35XX Pro 的 Nintendo 标注设为默认；如果你用的是
   Xbox 布局手柄，可在 wiliwili 设置里关闭“键位交换”并把键位图标改回 Xbox（需重启应用）。
-- 还没上架 Gizlet Store（需要封面/截图等商店素材）；包里的 `id`
-  `io.github.gizlet-ports.wiliwili` 是暂定值，正式发布前可改（安装后再改会丢存档）。
+- 已发布到 Gizlet Store（<https://gizlet.io/yuuki-rin/wiliwili>，`published / awaiting editorial approval`）；
+  包 ID `io.github.gizlet-ports.wiliwili` 已注册，不能再改。商店截图仍是临时占位。
 - 未做 xdg-open 配置目录打开、DLNA 等桌面附带功能的适配。
 - 没有网页版：wiliwili 是原生视频客户端（依赖 mpv 与掌机图形栈），无法在浏览器中运行，
   因此不提供 web 包。
@@ -89,11 +108,16 @@ sha256 26969f0f6721039d30950c31e9fc642e7b2313680e62b4a45c8e3dc44a516189
 
 ```
 gizlet.toml                    Gizlet 应用元数据
-icon.png                       256×256 图标（来自 wiliwili resources/icon/icon.png）
+icon.png                       512×512 图标（由 wiliwili 的 SVG 图标渲染）
 launch/launch.c                bin/launch 源代码
 patches/gizlet-port.patch      对 wiliwili v1.6.0 的源码补丁
 assets/keymap_switch.ttf       Switch 键位图标字体（由 keymap_xbox.ttf 交换字形所得）
 overlay/resources/i18n/        加 switch 标签的 i18n JSON
+ci/build.sh                    GitHub Actions / 本地 arm64 构建入口
+ci/build-deps.sh               编译 FFmpeg / libplacebo / libmpv
+ci/build-wiliwili.sh           拉取上游固定 commit、打补丁并编译 wiliwili
+ci/stage.py                    按 Runtime 1 白名单组装 stage 并校验依赖闭包
+.github/workflows/build-gizlet.yml  ARM64 CI：构建并上传 .gzl artifact
 tools/pack_gzl.py              stage → .gzl 打包脚本（Python 3.11+）
 dist/…-lite.gzl                可安装包
 BUILDING.md                    构建环境、步骤与验证记录
