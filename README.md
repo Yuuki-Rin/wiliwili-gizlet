@@ -15,7 +15,8 @@ Gizlet OS 输入层（gizlet-inputd 统一虚拟 Xbox 360 手柄）叠加成双�
 （构建与验证记录见 [BUILDING.md](BUILDING.md)）。
 
 **Gizlet Store 页面：** <https://gizlet.io/yuuki-rin/wiliwili>
-（2026-12-23 已发布，当前 stable 为 `v0.1.2-dev.2`。可见性：`listed`，仍在等编辑审核收录到 Explore；
+（2026-12-23 已发布；当前 stable / dev 版本以 `gizlet-publish.py status` 或控制台为准。
+可见性：`listed`，仍在等编辑审核收录到 Explore；
 当前 3 张截图是临时占位：热门页 ×2 + 4:3 海报，待补真实多页截图后再替换。）
 
 **GitHub 仓库：** <https://github.com/Yuuki-Rin/wiliwili-gizlet>
