@@ -11,6 +11,27 @@ index 437156d..be86cd3 100644
              SDL_SetTextInputRect(&rect);
  #endif
          });
+diff --git a/wiliwili/include/utils/gizlet_power.hpp b/wiliwili/include/utils/gizlet_power.hpp
+new file mode 100644
+index 0000000..ba0f3f5
+--- /dev/null
++++ b/wiliwili/include/utils/gizlet_power.hpp
+@@ -0,0 +1,15 @@
++#pragma once
++
++#ifdef GIZLET_PORT
++
++namespace gizlet_power {
++
++// Holds gizlet-power's `awake` lease while media is playing. `awake` stops
++// idle dimming and idle sleep, keeps the screen on and leaves the power key
++// with the system. The lease lasts as long as the socket connection, so it is
++// also released when the process exits or crashes.
++void setAwake(bool awake);
++
++}  // namespace gizlet_power
++
++#endif
 diff --git a/wiliwili/source/activity/setting_activity.cpp b/wiliwili/source/activity/setting_activity.cpp
 index 171381b..45c7917 100644
 --- a/wiliwili/source/activity/setting_activity.cpp
@@ -185,3 +206,140 @@ index 3ff65de..27668b1 100644
          } else if (icon == "ps") {
              brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_ps.ttf");
          } else {
+diff --git a/wiliwili/source/utils/gizlet_power.cpp b/wiliwili/source/utils/gizlet_power.cpp
+new file mode 100644
+index 0000000..a0e4992
+--- /dev/null
++++ b/wiliwili/source/utils/gizlet_power.cpp
+@@ -0,0 +1,103 @@
++#include "utils/gizlet_power.hpp"
++
++#ifdef GIZLET_PORT
++
++#include <borealis/core/logger.hpp>
++
++#include <cerrno>
++#include <cstddef>
++#include <cstdlib>
++#include <cstring>
++#include <mutex>
++
++#include <fcntl.h>
++#include <sys/socket.h>
++#include <sys/un.h>
++#include <unistd.h>
++
++namespace gizlet_power {
++namespace {
++
++constexpr const char* DEFAULT_SOCKET = "/run/gizlet/power.sock";
++
++std::mutex leaseMutex;
++int socketFd = -1;
++bool holding = false;
++
++const char* socketPath() {
++    const char* path = std::getenv("GIZLET_POWER_SOCKET");
++    return path != nullptr && path[0] != '\0' ? path : DEFAULT_SOCKET;
++}
++
++int connectSocket() {
++    const char* path  = socketPath();
++    sockaddr_un address{};
++    if (std::strlen(path) >= sizeof(address.sun_path)) return -1;
++
++    int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
++    if (fd < 0) return -1;
++    ::fcntl(fd, F_SETFD, FD_CLOEXEC);
++
++    address.sun_family = AF_UNIX;
++    std::memcpy(address.sun_path, path, std::strlen(path) + 1);
++    if (::connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
++        ::close(fd);
++        return -1;
++    }
++    return fd;
++}
++
++// MSG_NOSIGNAL: a gizlet-power restart must close the lease, not kill wiliwili
++// with SIGPIPE on the next write.
++bool sendLine(int fd, const char* line) {
++    std::size_t length = std::strlen(line);
++    while (length > 0) {
++        ssize_t sent = ::send(fd, line, length, MSG_NOSIGNAL);
++        if (sent < 0) {
++            if (errno == EINTR) continue;
++            return false;
++        }
++        if (sent == 0) return false;
++        line += sent;
++        length -= static_cast<std::size_t>(sent);
++    }
++    return true;
++}
++
++void closeSocket() {
++    if (socketFd >= 0) ::close(socketFd);
++    socketFd = -1;
++}
++
++}  // namespace
++
++void setAwake(bool awake) {
++    std::lock_guard<std::mutex> lock(leaseMutex);
++
++    if (awake == holding) return;
++
++    if (awake) {
++        if (socketFd < 0) socketFd = connectSocket();
++        if (socketFd < 0 || !sendLine(socketFd, "awake\n")) {
++            closeSocket();
++            // Not on Gizlet OS, or gizlet-power is not running: playback still
++            // works, it just falls back to the system's normal idle timer.
++            brls::Logger::info("gizlet-power: socket unavailable, awake lease not held");
++            return;
++        }
++        holding = true;
++        brls::Logger::info("gizlet-power: holding awake lease while playing");
++        return;
++    }
++
++    if (socketFd >= 0) {
++        sendLine(socketFd, "release\n");
++        closeSocket();
++    }
++    holding = false;
++    brls::Logger::info("gizlet-power: released awake lease");
++}
++
++}  // namespace gizlet_power
++
++#endif
+diff --git a/wiliwili/source/view/mpv_core.cpp b/wiliwili/source/view/mpv_core.cpp
+index 64c96d6..359d5ce 100644
+--- a/wiliwili/source/view/mpv_core.cpp
++++ b/wiliwili/source/view/mpv_core.cpp
+@@ -13,6 +13,9 @@
+ #include "utils/number_helper.hpp"
+ #include "utils/crash_helper.hpp"
+ #include "view/mpv_core.hpp"
++#ifdef GIZLET_PORT
++#include "utils/gizlet_power.hpp"
++#endif
+ 
+ #ifdef MPV_BUNDLE_DLL
+ mpvSetOptionStringFunc mpvSetOptionString;
+@@ -1346,6 +1349,13 @@ double MPVCore::getPlaybackTime() const { return playback_time; }
+ 
+ void MPVCore::disableDimming(bool disable) {
+     brls::Logger::info("disableDimming: {}", disable);
++#ifdef GIZLET_PORT
++    // Gizlet OS has its own idle timer (gizlet-power) and does not follow SDL's
++    // screen saver. Hold its `awake` lease while playing; it is released when
++    // playback pauses/stops or the process exits, and the power key still
++    // sleeps the device.
++    gizlet_power::setAwake(disable);
++#endif
+     brls::Application::getPlatform()->disableScreenDimming(disable, "Playing video", APPVersion::getPackageName());
+     static bool deactivationAvailable = ProgramConfig::instance().getSettingItem(SettingItem::DEACTIVATED_TIME, 0) > 0;
+     if (deactivationAvailable) {

@@ -9,7 +9,8 @@
 - 仓库已绑定到 hosted gizlet：push `main` 时，构建成功后还有 `upload` job 调用
   `gizlet/.github/.github/workflows/hosted-build.yml@latest`（job 权限
   `id-token: write`），自动把 `gizlet-packages` 上传为下一个 **dev** 构建
-  `v0.1.3-dev.N`（编号由 Gizlet 分配，接着 #3 继续）。PR 和 `workflow_dispatch` 不会上传。
+  `v0.1.4-dev.N`（N 由 Gizlet 分配，是该 gizlet 的全局构建号，不随版本重置）。
+  PR 和 `workflow_dispatch` 不会上传。
   **stable 不会自动切**，要手动执行 `gizlet-publish.py stable --build N` 或在控制台切换。
 - 入口脚本：`ci/build.sh`，和本地（Linux aarch64）用同一套：
   - `ci/build-deps.sh`：下载（校验 sha256）并构建 FFmpeg 7.1.1 最小功能集、libplacebo 7.360.1、
@@ -32,7 +33,37 @@
   （`gizlet-publish.py status` 显示 `GitHub: github.com/Yuuki-Rin/wiliwili-gizlet
   (its pushes to the default branch upload dev builds)`）；workflow 增加 `upload` job。
 
-## 0.1.3 键位布局修复（当前）
+## 0.1.4 播放期间保持唤醒（当前）
+
+- 现象：视频/音频一直“挂着”播放、长时间没有按键时，Gizlet 的空闲计时器仍会息屏并休眠。
+  原因：Gizlet OS 的 `gizlet-power` 不会自动检测应用的播放状态，也不跟随 SDL 的
+  screen saver 调用；应用需要在播放期间通过 `/run/gizlet/power.sock` 持有租约。
+  协议见 gizlet/os `0b8f608` 的 `services/power/lease.h` 与 `launcher/README.md`。
+- 实现：新增 `wiliwili/include/utils/gizlet_power.hpp` 和
+  `wiliwili/source/utils/gizlet_power.cpp`（都收在 `GIZLET_PORT` 下）。
+  `MPVCore::disableDimming(bool)` 本来就在 `video_playing`（mpv `core-idle` 取反）变化和
+  退出时被调用；现在 Gizlet 构建下同时调用 `gizlet_power::setAwake(disable)`：播放时连接
+  `$GIZLET_POWER_SOCKET`（默认 `/run/gizlet/power.sock`），发 `awake\n` 并保持 fd；
+  暂停、停止、结束或退出时发 `release\n` 并关闭。进程退出/崩溃时 socket 关闭，
+  gizlet-power 自动释放租约。socket 不存在时静默回退到正常空闲计时。
+  socket 用 `MSG_NOSIGNAL` 发送（gizlet-power 重启不会以 SIGPIPE 杀掉 wiliwili），
+  `FD_CLOEXEC`；用 `std::mutex` 保护，重复调用幂等。
+- 范围：只发 `awake`：不自动息屏/休眠、屏幕保持亮，电源键仍由系统处理、可以主动休眠。
+  不发送 `screen off`，不做锁屏/后台听歌（当前 wiliwili 没有后台音频）。
+- 已知边角：播放中如果 gizlet-power 服务重启，长连接断开、租约丢失；暂停再播放会重新申请。
+- 验证（2026-12-26）：GitHub Actions PR #2 的 `build-gizlet`（run `51902296498`，
+  `pull_request`，只构建不上传）build job 成功（4m02s），upload job 按 `if` 跳过。
+  artifact `gizlet-packages` 内是
+  `io.github.gizlet-ports.wiliwili-0.1.4-aarch64-unknown-linux-gnu-lite.gzl`，19,492,577 字节，
+  sha256 `5e2365c0bf5fd2b044ab8337f38e008159d11bc682a252568945b98781cc6cb2`；
+  338 个 zip 条目、337 条 CHECKSUMS 全部通过；manifest schema 3，version 0.1.4。
+  解出的 `bin/wiliwili` 里能搜到 `gizlet-power: holding awake lease while playing`、
+  `gizlet-power: released awake lease`、`/run/gizlet/power.sock` 和 `awake\n`，确认新代码
+  进入了包。补丁在干净的 `88e5876` 上 `git apply --check` 通过并做了反向/正向往返校验；
+  `check-project.py .` 0 error / 1 warning（无 web 包，README 已说明）。
+  协议的运行时行为尚未真机验证（见“未验证 / 下一步”）。
+
+## 0.1.3 键位布局修复
 
 - 根因：Gizlet OS 在 2026-12-26 输入层更新（`gizlet/os@0b8f608`，`feat(inputd): unified
   virtual Xbox 360 gamepad bus, BT/USB drivers & per-controller UI (#389)`）后，
@@ -172,10 +203,13 @@ python tools/pack_gzl.py <stage> dist
 
 ## 未验证 / 下一步
 
-- **0.1.3 真机复测**：0.1.0 已由用户在 RG35XX Pro 上确认“可以正常使用”；0.1.1/0.1.2
-  的按键问题已定位为与系统映射的双重交换，到 0.1.3 才改为跟随系统。装到已更新 Gizlet OS
-  的 RG35XX Pro 后，在系统 设置 → 控制（Controls）里分别测“交换 A/B 键”关/开，以及
-  per-controller“独立交换 A/B 键（此手柄）”：确认/返回、屏幕提示、X/Y。0.1.3 尚待真机确认。
+- **0.1.4 真机复测**：0.1.0 已由用户在 RG35XX Pro 上确认“可以正常使用”；0.1.1/0.1.2
+  的按键问题已定位为与系统映射的双重交换，0.1.3 改为跟随系统，但 0.1.3/0.1.4 都还没在
+  真机确认。装到已更新 Gizlet OS 的 RG35XX Pro 后：
+  - 在系统 设置 → 控制（Controls）里分别测“交换 A/B 键”关/开，以及 per-controller
+    “独立交换 A/B 键（此手柄）”：确认/返回、屏幕提示、X/Y。
+  - 播放视频/音频并超过 `sleep_after`（默认电池 300 秒）不自动息屏/休眠；暂停后恢复计时；
+    电源键仍可主动休眠；杀掉应用后不残留 `awake` 租约。
 - 0.1.0 已由真机验证：能安装、进入界面；其余项目（播放流畅度、Fn 退出）待用户更详细信息。
 - 有了 Runtime 1 v0.33.0 的 `gizlet-runtime-1.sqfs`（108,658,688 字节，
   `https://gizlet.io/assets/releases/v0.33.0/runtime/gizlet-runtime-1.sqfs`）可做实际

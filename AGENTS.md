@@ -30,7 +30,7 @@ libSDL2 is used. Build entry point: `ci/build.sh`
 ## Key facts
 
 - Gizlet id is `io.github.gizlet-ports.wiliwili`; it must never change after
-  publishing. Version is 0.1.3. Store route: **hosted gizlet** (no GitHub CI).
+  publishing. Version is 0.1.4. Store route: **hosted gizlet** (no GitHub CI).
 - Build defines `GIZLET_PORT`: 960×544 logical UI, 720P default/max quality,
   fullscreen on, software decode (`player_low_quality=1`, `player_hwdec=0`),
   upstream defaults `app_swap_abxy=0` and keymap `"xbox"` (options:
@@ -48,6 +48,16 @@ libSDL2 is used. Build entry point: `ci/build.sh`
   toggle is hidden in settings. Per-controller `swap_ab` in inputd is applied
   before the virtual pad and cannot be seen by apps, so hints follow only the
   global `GIZLET_SWAP_AB`.
+- **Playback holds gizlet-power's `awake` lease.** `MPVCore::disableDimming(bool)`
+  is called with `video_playing` (mpv `core-idle` inverted) and on exit.
+  Under `GIZLET_PORT` it calls `gizlet_power::setAwake()` from the added
+  `wiliwili/source/utils/gizlet_power.cpp`: it connects to
+  `$GIZLET_POWER_SOCKET` (default `/run/gizlet/power.sock`), sends `awake\n`
+  and keeps the socket open. `setAwake(false)` sends `release\n` and closes;
+  process exit closes the socket and gizlet-power drops the lease by itself.
+  Missing socket is a silent no-op. `awake` prevents idle dimming/sleep and
+  keeps the screen on, while the power key still sleeps. Do not send
+  `screen off`: background/locked-screen listening is not supported.
 - App entry is `bin/launch`: it sets `LD_LIBRARY_PATH=$GIZLET_APP_DIR/lib`,
   `SDL_VIDEODRIVER=kmsdrm`, `SDL_AUDIODRIVER=alsa`, then execs
   `$GIZLET_RUNTIME_1/bin/gizlet-run $GIZLET_APP_DIR/bin/wiliwili`.
@@ -60,8 +70,9 @@ libSDL2 is used. Build entry point: `ci/build.sh`
   public, default branch `main`), bound to the hosted gizlet. Pushing to `main`
   runs the `build-gizlet` workflow: `build` -> `upload` (OIDC via
   `gizlet/.github/.github/workflows/hosted-build.yml@latest`) and the `.gzl`
-  becomes the next dev build `v0.1.3-dev.N` (the build number keeps counting
-  from #3). PRs / `workflow_dispatch` build only.
+  becomes the next dev build `v0.1.4-dev.N`; N is the gizlet's global build
+  number and does not reset when the version changes. PRs / `workflow_dispatch`
+  build only.
   `stable` is NOT switched automatically: use `gizlet-publish.py stable --build N`
   or the publish console. Manual `gizlet-publish.py upload` remains possible.
 - Publishing is done with the official `gizlet-publish.py` (skill) using a

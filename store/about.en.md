@@ -21,6 +21,9 @@ instructions are shipped with the project (`patches/gizlet-port.patch`,
   without swapping again. The on-screen hints name the physical buttons —
   A confirms / B goes back normally, and B confirms / A goes back when the
   system "Swap A/B" option is on (X/Y are unchanged)
+- **Stays awake while playing**: playback holds Gizlet OS's `awake` power
+  lease, so the device does not dim or idle-sleep; pausing, stopping or
+  leaving the app releases it (the power key still sleeps the device)
 
 ## Controls
 
@@ -47,7 +50,8 @@ at the bottom of the screen show.
 - There is **no on-screen keyboard in this first release**: search, comments,
   sending danmaku or password login cannot be used. After QR login, browsing
   and playback work normally.
-- No background audio: Fn exit stops playback.
+- No background audio or locked-screen listening: Fn exit stops playback.
+  The `awake` lease covers active playback only.
 - Only a Gizlet OS / Linux aarch64 package (Runtime 1) is provided.
 - Requires a Gizlet OS with gizlet-inputd and the `GIZLET_SWAP_AB` /
   `SDL_GAMECONTROLLERCONFIG` launch environment (December 2026 input update).
