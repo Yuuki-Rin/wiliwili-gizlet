@@ -19,7 +19,7 @@ if [ ! -d "$UPSTREAM/.git" ]; then
 fi
 git -C "$UPSTREAM" checkout -f "$UPSTREAM_COMMIT"
 git -C "$UPSTREAM" reset --hard "$UPSTREAM_COMMIT"
-git -C "$UPSTREAM" clean -fd -e resources/font/keymap_switch.ttf
+git -C "$UPSTREAM" clean -fd
 
 # wiliwili submodules. Borealis' SDL/GLFW submodules are not needed: this port
 # uses the system libSDL2 from the runner.
@@ -28,8 +28,8 @@ git -C "$UPSTREAM" submodule update --init --depth 1
 echo "=== applying Gizlet port patch ==="
 git -C "$UPSTREAM" apply "$ROOT/patches/gizlet-port.patch"
 
-install -m 0644 "$ROOT/assets/keymap_switch.ttf" "$UPSTREAM/resources/font/keymap_switch.ttf"
-cp -a "$ROOT/overlay/resources/i18n/." "$UPSTREAM/resources/i18n/"
+# Hint font used when the Gizlet OS profile swaps A/B (GIZLET_SWAP_AB=1).
+install -m 0644 "$ROOT/assets/keymap_xbox_swap_ab.ttf" "$UPSTREAM/resources/font/keymap_xbox_swap_ab.ttf"
 
 export PKG_CONFIG_PATH="$DEPS/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 export LD_LIBRARY_PATH="$DEPS/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -46,4 +46,3 @@ cmake -S "$UPSTREAM" -B "$WORK/build/wiliwili" -G Ninja \
 echo "=== ninja wiliwili ==="
 ninja -C "$WORK/build/wiliwili" -j "$JOBS" wiliwili
 ls -lh "$WORK/build/wiliwili/wiliwili"
-

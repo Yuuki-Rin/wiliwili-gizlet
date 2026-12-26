@@ -113,8 +113,8 @@ def main() -> None:
     strip(str(stage_bin / "wiliwili"))
     shutil.copytree(a.resources, stage / "resources")
     shutil.copy2(a.icon, stage / "icon.png")
-    if not (stage / "resources/font/keymap_switch.ttf").is_file():
-        sys.exit("stage.py: Switch keymap font missing from resources")
+    if not (stage / "resources/font/keymap_xbox_swap_ab.ttf").is_file():
+        sys.exit("stage.py: A/B-swapped Xbox keymap font missing from resources")
 
     # Bundled libraries, one real file per SONAME.
     total = 0
@@ -145,4 +145,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

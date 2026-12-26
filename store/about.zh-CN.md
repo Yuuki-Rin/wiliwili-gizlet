@@ -17,7 +17,9 @@ wiliwili 的原作者是 **xfangfang**，原项目仓库：
 - 播放 **720P / 480P** 视频，支持弹幕、评论、收藏、历史等 wiliwili 既有功能
   （需要文字输入的功能在这台掌机上不可用）
 - 针对 640×480 屏幕默认使用 544p 逻辑界面缩放、全屏显示
-- 默认 **Switch 键位图标**并交换 A/B、X/Y：实体 A 确认、B 返回
+- **按键映射跟随 Gizlet OS**：wiliwili 不再自己交换，直接使用系统的 SDL 映射。
+  屏幕提示显示实体按键标注：默认 A 确认 / B 返回；系统打开“交换 A/B 键”后
+  显示 B 确认 / A 返回（X/Y 不变）
 
 ## 操作
 
@@ -32,6 +34,9 @@ wiliwili 的原作者是 **xfangfang**，原项目仓库：
 | Start | 播放时打开清晰度选择 |
 | Fn / Home（系统） | 退出应用并返回 Gizlet Launcher |
 
+表格按逻辑上的手柄按键列出。系统打开“交换 A/B 键”后，实体 B 键确认、A 键返回，
+屏幕底部提示也会同步显示。
+
 ## 适配说明与限制
 
 - **纯软件解码**：H700 的 4×Cortex-A53 跑 720P H.264 软解预期可以，480P 更稳；
@@ -40,6 +45,10 @@ wiliwili 的原作者是 **xfangfang**，原项目仓库：
   扫码登录之后可以正常浏览和播放。
 - 没有后台音频：Fn 退出即停止播放。
 - 仅提供 Gizlet OS / Linux aarch64 包（Runtime 1）。
+- 需要带 gizlet-inputd 以及 `GIZLET_SWAP_AB` / `SDL_GAMECONTROLLERCONFIG` 启动环境的新
+  Gizlet OS（2026-12-26 输入层更新）。提示只跟随全局 A/B 设置；在 Controls 里为某个手柄
+  打开的“独立交换 A/B 键（此手柄）”由 inputd 在输入层生效，应用无法感知该每手柄覆盖，
+  提示不会随之改变。
 
 ## 开源许可
 
@@ -53,5 +62,5 @@ wiliwili 的原作者是 **xfangfang**，原项目仓库：
   GPL-3.0），由 `store/make_cover.py` 组合成 1920×1080 封面。
 - Xbox 键位图标字体来自 wiliwili `resources/font/keymap_xbox.ttf`
   （Xbox/PS gamepad font modified from Dean Tersigni 的 Controller Font，freeware）；
-  Switch 键位图标 `keymap_switch.ttf` 是本移植基于该字体的字形映射对调得到的。
+  `keymap_xbox_swap_ab.ttf` 是本移植基于该字体、只对调 A/B 字形映射得到的（X/Y 不变）。
 - 本应用不包含任何视频、音乐或直播内容，内容均通过哔哩哔哩服务在网络中提供。

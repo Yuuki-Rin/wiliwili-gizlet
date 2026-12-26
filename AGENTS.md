@@ -12,8 +12,7 @@ unofficial community port; keep the upstream credits and GPL notices visible.
 | `patches/gizlet-port.patch` | The source changes against upstream wiliwili v1.6.0 (`88e5876`) |
 | `launch/launch.c` | Source of `bin/launch`, the KMSDRM/ALSA launcher |
 | `tools/pack_gzl.py` | Builds the `.gzl` from a staged app tree (Python 3.11+) |
-| `assets/keymap_switch.ttf` | Switch `keymap_switch.ttf` (from keymap_xbox.ttf, cmap glyphs A/B and X/Y swapped) |
-| `overlay/resources/i18n/` | The wiliwili i18n JSONs with `setting/app/others/keymap/switch = "Switch"` |
+| `assets/keymap_xbox_swap_ab.ttf` | Xbox keymap font from upstream `keymap_xbox.ttf` with only the cmap glyphs for A/B (`E0E0`/`E0E1`) swapped; used for hints when `GIZLET_SWAP_AB=1`. X/Y are untouched. |
 | `store/` | Cover source + cover.png, about pages, screenshots |
 | `ci/` | GitHub Actions / arm64 build pipeline: deps, wiliwili, stage, pack |
 | `.github/workflows/build-gizlet.yml` | `ubuntu-24.04-arm` CI: builds the `.gzl` artifact; on push to `main` also uploads it as the next dev build via `hosted-build.yml` |
@@ -22,32 +21,47 @@ unofficial community port; keep the upstream credits and GPL notices visible.
 
 The full wiliwili source is **not** vendored here. `ci/build-wiliwili.sh`
 clones upstream wiliwili at the pinned commit `88e5876` (yoga, v1.6.0), applies
-`patches/gizlet-port.patch`, copies `assets/keymap_switch.ttf` into
-`resources/font/` and overlays the i18n JSONs; the SDL/GLFW submodules are left
-out because the system libSDL2 is used. Build entry point: `ci/build.sh`
+`patches/gizlet-port.patch` and copies `assets/keymap_xbox_swap_ab.ttf` into
+`resources/font/`; the SDL/GLFW submodules are left out because the system
+libSDL2 is used. Build entry point: `ci/build.sh`
 (GitHub Actions uses the same script). Upstream repo:
 <https://github.com/xfangfang/wiliwili>.
 
 ## Key facts
 
 - Gizlet id is `io.github.gizlet-ports.wiliwili`; it must never change after
-  publishing. Version is 0.1.2. Store route: **hosted gizlet** (no GitHub CI).
+  publishing. Version is 0.1.3. Store route: **hosted gizlet** (no GitHub CI).
 - Build defines `GIZLET_PORT`: 960×544 logical UI, 720P default/max quality,
   fullscreen on, software decode (`player_low_quality=1`, `player_hwdec=0`),
-  `app_swap_abxy=1`, default keymap icon `"switch"` (keymap option list has
-  Xbox/PlayStation/keyboard/Switch; the new font is `keymap_switch.ttf`).
+  upstream defaults `app_swap_abxy=0` and keymap `"xbox"` (options:
+  Xbox/PlayStation/keyboard). The old `"switch"` keymap option, its font and the
+  i18n overlay are gone.
+- **Button mapping is owned by Gizlet OS.** `gizlet-inputd` exposes a virtual
+  Xbox 360 pad and the launcher exports `SDL_GAMECONTROLLERCONFIG` (system
+  "Swap A/B" already applied) plus `GIZLET_SWAP_AB=0|1` (`1` when the system
+  swapped A/B, so confirm is the physical B button). wiliwili must NOT swap A/B
+  or X/Y itself; `app_swap_abxy` stays 0. `config_helper.cpp` reads
+  `GIZLET_SWAP_AB`: with `1` the hint font is `keymap_xbox_swap_ab.ttf`
+  (A/B labels swapped only; X/Y unchanged), with `0` it is `keymap_xbox.ttf`.
+  When `GIZLET_SWAP_AB` is present, a saved `app_swap_abxy=true` is forced to
+  false, a saved `keymap="switch"` migrates to `"xbox"`, and the "键位交换"
+  toggle is hidden in settings. Per-controller `swap_ab` in inputd is applied
+  before the virtual pad and cannot be seen by apps, so hints follow only the
+  global `GIZLET_SWAP_AB`.
 - App entry is `bin/launch`: it sets `LD_LIBRARY_PATH=$GIZLET_APP_DIR/lib`,
   `SDL_VIDEODRIVER=kmsdrm`, `SDL_AUDIODRIVER=alsa`, then execs
   `$GIZLET_RUNTIME_1/bin/gizlet-run $GIZLET_APP_DIR/bin/wiliwili`.
 - Only 20 non-Runtime-1 libs are bundled in `lib/`; never bundle libc, libstdc++,
   SDL2, Mesa, ALSA or PipeWire (Runtime 1 provides them).
-- The 640×480 panel has Nintendo-style BA YX labels (A right, B bottom);
-  SDL positional A is the south button, so the port swaps A/B and X/Y.
+- The 640×480 panel has Nintendo-style BA YX labels (A right, B bottom). Do not
+  reintroduce an unconditional wiliwili-side swap: it double-swaps with the
+  system SDL mapping (the 0.1.2 bug).
 - GitHub repository: <https://github.com/Yuuki-Rin/wiliwili-gizlet> (standalone,
   public, default branch `main`), bound to the hosted gizlet. Pushing to `main`
   runs the `build-gizlet` workflow: `build` -> `upload` (OIDC via
   `gizlet/.github/.github/workflows/hosted-build.yml@latest`) and the `.gzl`
-  becomes the next dev build `v0.1.2-dev.N`. PRs / `workflow_dispatch` build only.
+  becomes the next dev build `v0.1.3-dev.N` (the build number keeps counting
+  from #3). PRs / `workflow_dispatch` build only.
   `stable` is NOT switched automatically: use `gizlet-publish.py stable --build N`
   or the publish console. Manual `gizlet-publish.py upload` remains possible.
 - Publishing is done with the official `gizlet-publish.py` (skill) using a

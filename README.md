@@ -1,36 +1,37 @@
 # wiliwili for Gizlet OS（RG35XX Pro / Allwinner H700）
 
 第三方哔哩哔哩客户端 [xfangfang/wiliwili](https://github.com/xfangfang/wiliwili) v1.6.0
-的 Gizlet OS 适配版（`0.1.2`）。目标是 Allwinner H700、640×480 的掌机
+的 Gizlet OS 适配版（`0.1.3`）。目标是 Allwinner H700、640×480 的掌机
 （Gizlet 板级名 `rg35xx-pro`，Anbernic RG35XX Pro）。
 
-**当前状态：0.1.0 已在 RG35XX Pro（Gizlet）真机上正常使用**（用户实测）；
-0.1.1 的默认 A/B 交换在真机上仍与显示图标不符。0.1.2 新增 **Switch 键位图标布局**
-（`keymap_switch.ttf`，设置里“键位图标”可选 Xbox / PlayStation / 键盘 / Switch），
-并把 Gizlet 下的默认键位图标设为 Switch，配合已默认开启的“键位交换”让显示与实际一致；
-这一版尚待真机确认。构建机上的 Xvfb（Mesa llvmpipe，OpenGL ES 3.2）
-无头烟雾测试已通过：能进入简体中文主界面、收到 SIGTERM 后正常退出并保存配置。
+**当前状态：0.1.0 已在 RG35XX Pro（Gizlet）真机上正常使用**（用户实测）。
+0.1.2 及更早版本会在 wiliwili 内再交换一次 A/B（以及 X/Y），与 2026-12-26 更新后的
+Gizlet OS 输入层（gizlet-inputd 统一虚拟 Xbox 360 手柄）叠加成双重交换，两种系统
+布局总有一种是反的。**0.1.3 起 wiliwili 不再交换手柄按键**，直接使用系统通过
+`SDL_GAMECONTROLLERCONFIG` 给出的映射；提示图标按 `GIZLET_SWAP_AB` 显示实体按键标注。
+本版已通过 GitHub Actions 的 ARM64 构建（PR 只构建不上传），尚待真机复测
+（构建与验证记录见 [BUILDING.md](BUILDING.md)）。
 
 **Gizlet Store 页面：** <https://gizlet.io/yuuki-rin/wiliwili>
-（2026-12-23 已发布，stable 指向 `v0.1.2-dev.1`。可见性：`published`，仍在等编辑审核收录到 Explore；
+（2026-12-23 已发布，当前 stable 为 `v0.1.2-dev.2`。可见性：`listed`，仍在等编辑审核收录到 Explore；
 当前 3 张截图是临时占位：热门页 ×2 + 4:3 海报，待补真实多页截图后再替换。）
 
 **GitHub 仓库：** <https://github.com/Yuuki-Rin/wiliwili-gizlet>
 （独立仓库，不是 fork；只提交源码、补丁、构建脚本、商店元数据，不提交构建产物。
 已绑定到 hosted gizlet：推送 main 后，GitHub Actions 的 `build-gizlet` 会在
 `ubuntu-24.04-arm` 上构建，并通过 Gizlet 共享的 `hosted-build.yml` 自动上传为下一个
-**dev** 构建（`v0.1.2-dev.N`）；**不会自动切 stable**，stable 仍需手动切换或回滚。）
+**dev** 构建（`v0.1.3-dev.N`，构建号接着 #3 继续）；**不会自动切 stable**，stable 仍需手动切换或回滚。）
 
 ## 从 GitHub Actions 构建
 
 1. 把改动推到 `main`（或合并 PR）。`build-gizlet` 自动构建；成功后 `upload` job 把
    `gizlet-packages` 里的 `.gzl`、商店文件上传为下一个 dev 构建，Gizlet 编号并返回
-   `v0.1.2-dev.N`（`upload` job 的日志里能看到 build/tag；也可用 `gizlet-publish.py status`）。
+   `v0.1.3-dev.N`（`upload` job 的日志里能看到 build/tag；也可用 `gizlet-publish.py status`）。
 2. 仍可在该次运行页面的 **Artifacts** 下载 `gizlet-packages` zip（内含 `.gzl`）。
    需要手动安装时，按下面的「安装」放进 TF1 的 `GIZLETDATA/apps/`。
 3. 确认 dev 版没问题后，手动切 stable（二选一）：
    - 控制台：<https://gizlet.io/account#gizlets> → wiliwili → 选择刚生成的构建设为 stable；
-   - 本机：`python ...\gizlet-publish.py stable --build N`（或 `--tag v0.1.2-dev.N`）。
+   - 本机：`python ...\gizlet-publish.py stable --build N`（或 `--tag v0.1.3-dev.N`）。
    stable 不会随 push 自动切换；回滚也用 `stable --build <上一个>`。
 
 注意事项：
@@ -38,25 +39,24 @@
   `workflow_dispatch` 只构建，不自动上传（upload job 有 `if` 限制）。
 - hosted CI 用 GitHub OIDC（`id-token: write`）认证，仓库里不需要放任何 Gizlet 密钥；
   `gizlet.toml` 的 `hosted` 和包 ID 必须保持不变。
-- 发新版代码时先把 `gizlet.toml` 的 `version` 升一个（如 `0.1.3`），否则一直发布
-  `0.1.2-dev.N`；这不会改变已注册的包 ID。
-- Gizlet Store 页面的可见性仍是 `published / awaiting editorial approval`，进入 Explore
+- 发新版代码时先把 `gizlet.toml` 的 `version` 升一个（当前是 `0.1.3`），否则一直发布
+  旧版本号；这不会改变已注册的包 ID。
+- Gizlet Store 页面的可见性仍是 `listed (awaiting editorial approval)`，进入 Explore
   列表要等 Gizlet 编辑审核，不是 GitHub 能控制的。
 
 CI 流程（详见 [`ci/build.sh`](ci/build.sh) 与 [`.github/workflows/build-gizlet.yml`](.github/workflows/build-gizlet.yml)）：
 克隆上游 wiliwili 固定 commit `88e5876` 与子模块 → 应用 `patches/gizlet-port.patch` →
-覆盖 Switch 字体和 i18n → 源码编译 FFmpeg 7.1.1（最小功能集）、libplacebo 7.360.1、
+安装 `assets/keymap_xbox_swap_ab.ttf` → 源码编译 FFmpeg 7.1.1（最小功能集）、libplacebo 7.360.1、
 libmpv 0.41.0 → `cmake`/`ninja` wiliwili（SDL2 + GLES2 + EGL + `GIZLET_PORT`）→
 `ci/stage.py` 只打包 Runtime 1 没有的库 → `tools/pack_gzl.py` 生成 `dist/*.gzl`。
 不需要本地的编译机信息，全部在 runner 上完成。
 
 ## 安装
 
-发布包（约 18.3 MiB）：
+发布包（约 18.6 MiB，以下为 0.1.3 的产物名；SHA-256 以 GitHub Actions 的该次构建日志为准）：
 
 ```
-dist/io.github.gizlet-ports.wiliwili-0.1.2-aarch64-unknown-linux-gnu-lite.gzl
-sha256 26969f0f6721039d30950c31e9fc642e7b2313680e62b4a45c8e3dc44a516189
+dist/io.github.gizlet-ports.wiliwili-0.1.3-aarch64-unknown-linux-gnu-lite.gzl
 ```
 
 1. 确认 Gizlet 的 H700 板型选对了：TF1 的 `GIZLETBOOT/dtbs/selection.txt`
@@ -65,7 +65,7 @@ sha256 26969f0f6721039d30950c31e9fc642e7b2313680e62b4a45c8e3dc44a516189
 2. 把 `.gzl` 复制到 TF1 的 **`GIZLETDATA` 分区**（电脑上能直接读写的 exFAT 分区，
    里面有 `apps/`、`shared/`）的 **`apps/`** 目录，插回卡开机，Gizlet 会在后台自动解包
    （有进度徽标）。也可以在设备 root shell / SSH 里执行
-   `gizlet install /path/to/io.github.gizlet-ports.wiliwili-0.1.2-aarch64-unknown-linux-gnu-lite.gzl`。
+   `gizlet install /path/to/io.github.gizlet-ports.wiliwili-0.1.3-aarch64-unknown-linux-gnu-lite.gzl`。
 3. 解包完成后在 Launcher 的 Apps（媒体）里打开 **wiliwili**。
 4. 第一次使用：先连好 Wi-Fi，进入 wiliwili 的「我的」页 →
    「点击登录」→ 用手机哔哩哔哩客户端扫描屏幕上的二维码。**扫码登录不需要键盘**。
@@ -89,20 +89,20 @@ sha256 26969f0f6721039d30950c31e9fc642e7b2313680e62b4a45c8e3dc44a516189
   `player_low_quality` 低画质解码默认开启；硬件解码关闭（纯软解）。
 - SIGTERM/SIGINT 处理：调用 `brls::Application::quit()` 走正常退出流程，
   退出前再保存一次 `wiliwili_config.json`（Gizlet 的 Fn 退出会先发 SIGTERM，3 秒后 SIGKILL）。
-- **A/B 键位（0.1.1 起）**：RG35XX Pro 的实体按键是 Nintendo 标注（A 在东/右、B 在南/下），
-  而 SDL 按位置把南键当 A。默认打开 wiliwili 的 `app_swap_abxy`（“键位交换”，
-  同时交换 X/Y），让输入映射与实体按键一致。
-- **Switch 键位图标（0.1.2）**：wiliwili 的键位提示图标默认是 Xbox 布局字体；
-  开启“键位交换”后，`HintLabel` 会把提示图标也交换，但 Xbox 字体里交换后显示的是
-  “B 确定 / A 返回”，与实体 A 确认仍对不上。0.1.2 新增 `resources/font/keymap_switch.ttf`
-  （由 `keymap_xbox.ttf` 的 A/B、X/Y 字形映射对调得到），默认在 Gizlet 上使用，
-  并在设置「其他设置 → 键位图标」里增加了 **Switch** 选项（7 种语言的 i18n 都补了标签）。
-  这样“键位交换”开启时屏幕提示为 A 确定 / B 返回，实体 A 键确认、B 键返回。
-  如你的设备/手柄是 Xbox 布局，可在 wiliwili 设置里关闭“键位交换”并把键位图标选回 Xbox。
+- **A/B 键位跟随 Gizlet 系统（0.1.3 起）**：Gizlet OS 的 gizlet-inputd 统一接管实体
+  手柄，向应用暴露标准 Xbox 360 虚拟手柄，并按系统“交换 A/B 键”生成
+  `SDL_GAMECONTROLLERCONFIG`。wiliwili 不再做无条件交换：`app_swap_abxy` 恢复上游默认
+  0（关闭），`KEYMAP` 默认恢复为 `xbox`。启动时若存在 `GIZLET_SWAP_AB`，旧配置里保存的
+  `app_swap_abxy=true` 会被忽略（强制按系统），“switch” 键位图标会迁移回 “xbox”，
+  设置中的“键位交换”开关也会隐藏。
+- **键位提示图标**：默认 Xbox 字母图标（键位图标可选 Xbox / PlayStation / 键盘；旧的
+  Switch 选项已移除）。`GIZLET_SWAP_AB=0` 时使用上游 `keymap_xbox.ttf`（A 确认 / B 返回）；
+  `GIZLET_SWAP_AB=1` 时使用 `keymap_xbox_swap_ab.ttf`——它只对调 A/B 字形，X/Y 不变——
+  提示因此显示“B 确认 / A 返回”，与系统实际映射一致。键盘键位图标不受影响。
 - 源码补丁见 [`patches/gizlet-port.patch`](patches/gizlet-port.patch)（基于 wiliwili v1.6.0 /
   `88e5876`，四个文件：borealis 的 `sdl_ime.cpp`、`config_helper.cpp`、`main.cpp`、
-  `setting_activity.cpp`）。新增的字体在 `assets/keymap_switch.ttf`，改过的 i18n 在
-  `overlay/resources/i18n/`（7 个语言各加 `setting/app/others/keymap/switch` = "Switch"）。
+  `setting_activity.cpp`）。提示用的新字体是 `assets/keymap_xbox_swap_ab.ttf`，由上游
+  `keymap_xbox.ttf` 的 cmap 只交换 `E0E0`/`E0E1` 得到（字形 X/Y 保持不动）。
 
 ## 已知限制（首版）
 
@@ -112,8 +112,11 @@ sha256 26969f0f6721039d30950c31e9fc642e7b2313680e62b4a45c8e3dc44a516189
 - **没有屏幕键盘**：搜索、评论、发弹幕、密码登录等需要文字输入的功能不可用。
   首版只支持扫码登录 + 浏览/播放，不依赖键盘。
 - 没有后台音频：Fn 退出就停止播放。
-- 键位图标与“键位交换”已按 RG35XX Pro 的 Nintendo 标注设为默认；如果你用的是
-  Xbox 布局手柄，可在 wiliwili 设置里关闭“键位交换”并把键位图标改回 Xbox（需重启应用）。
+- 需要带 gizlet-inputd 的新 Gizlet OS（2026-12-26 输入层更新）：wiliwili 0.1.3 依赖系统
+  注入的 `SDL_GAMECONTROLLERCONFIG` / `GIZLET_SWAP_AB`；更旧的系统没有这层映射，不在支持范围。
+- 提示图标只跟随全局 `GIZLET_SWAP_AB`（与 Gizlet Launcher 的提示一致）。在 Controls 里为
+  某个手柄打开“独立交换 A/B 键（此手柄）”后，输入会按该手柄设置生效，但应用无法得知
+  这个每手柄覆盖，屏幕提示不会随之改变。
 - 已发布到 Gizlet Store（<https://gizlet.io/yuuki-rin/wiliwili>，`published / awaiting editorial approval`）；
   包 ID `io.github.gizlet-ports.wiliwili` 已注册，不能再改。商店截图仍是临时占位。
 - 未做 xdg-open 配置目录打开、DLNA 等桌面附带功能的适配。
@@ -127,8 +130,7 @@ gizlet.toml                    Gizlet 应用元数据
 icon.png                       512×512 图标（由 wiliwili 的 SVG 图标渲染）
 launch/launch.c                bin/launch 源代码
 patches/gizlet-port.patch      对 wiliwili v1.6.0 的源码补丁
-assets/keymap_switch.ttf       Switch 键位图标字体（由 keymap_xbox.ttf 交换字形所得）
-overlay/resources/i18n/        加 switch 标签的 i18n JSON
+assets/keymap_xbox_swap_ab.ttf GIZLET_SWAP_AB=1 时的提示字体（由 keymap_xbox.ttf 只交换 A/B 字形）
 ci/build.sh                    GitHub Actions / 本地 arm64 构建入口
 ci/build-deps.sh               编译 FFmpeg / libplacebo / libmpv
 ci/build-wiliwili.sh           拉取上游固定 commit、打补丁并编译 wiliwili

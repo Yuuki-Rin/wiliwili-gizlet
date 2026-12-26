@@ -17,8 +17,10 @@ instructions are shipped with the project (`patches/gizlet-port.patch`,
 - Play **720P / 480P** videos with wiliwili's danmaku, comments, favourites
   and history features (anything that needs text input is unavailable on this handheld)
 - Defaults tuned for a 640×480 screen: 544p logical UI scale, fullscreen
-- **Switch key icons** by default, with A/B and X/Y swapped so the physical
-  A button confirms and B goes back
+- **Button mapping follows Gizlet OS**: wiliwili uses the system's SDL mapping
+  without swapping again. The on-screen hints name the physical buttons —
+  A confirms / B goes back normally, and B confirms / A goes back when the
+  system "Swap A/B" option is on (X/Y are unchanged)
 
 ## Controls
 
@@ -33,6 +35,10 @@ instructions are shipped with the project (`patches/gizlet-port.patch`,
 | Start | Open the video quality selector while playing |
 | Fn / Home (system) | Quit the app back to the Gizlet Launcher |
 
+The table lists the logical controller buttons. With the system "Swap A/B"
+option enabled, the physical B button confirms and A goes back, as the hints
+at the bottom of the screen show.
+
 ## Porting notes and limitations
 
 - **Software decoding only**: 720P H.264 is expected to run on the H700's
@@ -43,6 +49,11 @@ instructions are shipped with the project (`patches/gizlet-port.patch`,
   and playback work normally.
 - No background audio: Fn exit stops playback.
 - Only a Gizlet OS / Linux aarch64 package (Runtime 1) is provided.
+- Requires a Gizlet OS with gizlet-inputd and the `GIZLET_SWAP_AB` /
+  `SDL_GAMECONTROLLERCONFIG` launch environment (December 2026 input update).
+  Hints follow the global A/B setting. A per-controller "Swap A/B (This Pad)"
+  override is applied by inputd to the input itself; apps cannot see that
+  per-controller override, so the hints do not change for it.
 
 ## Licenses
 
@@ -57,6 +68,7 @@ instructions are shipped with the project (`patches/gizlet-port.patch`,
   GPL-3.0), composed into a 1920×1080 cover by `store/make_cover.py`.
 - The Xbox keymap font comes from wiliwili's `resources/font/keymap_xbox.ttf`
   (Xbox/PS gamepad font modified from Dean Tersigni's freeware Controller Font).
-  `keymap_switch.ttf` is derived from that font by swapping its glyph mappings.
+  `keymap_xbox_swap_ab.ttf` is derived from that font by swapping only the A/B
+  glyph mappings; X/Y are unchanged.
 - This app bundles no video, music or live content; all content is provided
   over the network by Bilibili.

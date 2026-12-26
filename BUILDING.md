@@ -1,4 +1,4 @@
-# 构建与验证记录（0.1.2）
+# 构建与验证记录
 
 ## GitHub Actions（免费，公开仓库）
 
@@ -9,14 +9,14 @@
 - 仓库已绑定到 hosted gizlet：push `main` 时，构建成功后还有 `upload` job 调用
   `gizlet/.github/.github/workflows/hosted-build.yml@latest`（job 权限
   `id-token: write`），自动把 `gizlet-packages` 上传为下一个 **dev** 构建
-  `v0.1.2-dev.N`（编号由 Gizlet 分配）。PR 和 `workflow_dispatch` 不会上传。
+  `v0.1.3-dev.N`（编号由 Gizlet 分配，接着 #3 继续）。PR 和 `workflow_dispatch` 不会上传。
   **stable 不会自动切**，要手动执行 `gizlet-publish.py stable --build N` 或在控制台切换。
 - 入口脚本：`ci/build.sh`，和本地（Linux aarch64）用同一套：
   - `ci/build-deps.sh`：下载（校验 sha256）并构建 FFmpeg 7.1.1 最小功能集、libplacebo 7.360.1、
     libmpv 0.41.0，安装到 `.ci-work/deps`；参数与本文下方手工记录相同。
   - `ci/build-wiliwili.sh`：`git clone` 上游 wiliwili（commit `88e5876bea9502d06f46a8656e3530684d3aaf7d`）
     + 子模块（不初始化 borealis 的 SDL/GLFW 子模块）→ `git apply patches/gizlet-port.patch`
-    → 复制 `assets/keymap_switch.ttf` 与 `overlay/resources/i18n/` → cmake/ninja 构建。
+    → 安装 `assets/keymap_xbox_swap_ab.ttf` → cmake/ninja 构建。
   - `ci/stage.py`：复制 `bin/launch`（由 `launch/launch.c` 在 CI 里用 gcc 编译）、
     `bin/wiliwili`、`resources/`、`icon.png`；按 ELF `DT_NEEDED` 闭包只打包 Runtime 1
     没有的 SONAME；拒绝打包 Runtime 1 的 libc/SDL2/EGL/ALSA 等；校验无未解析项。
@@ -32,14 +32,41 @@
   （`gizlet-publish.py status` 显示 `GitHub: github.com/Yuuki-Rin/wiliwili-gizlet
   (its pushes to the default branch upload dev builds)`）；workflow 增加 `upload` job。
 
-## 构建机
+## 0.1.3 键位布局修复（当前）
 
-- `127.0.0.1:2222` 的 ARM64 Ubuntu 22.04.5 容器（主机名 `kubuntu`；
-  Android 5.10.236 内核，Qualcomm SM7475，8 核 / 15 GB RAM / 32 GB 根分区）。
-- 工具：gcc 11.4、cmake 3.22.1、ninja 1.10.1、meson 1.13.1（pip）、
-  pkg-config、patchelf、python3 3.10（tomllib 只有本地 Windows 的 Python 3.12 有）。
-- 源码在 Windows 侧下载后经 SFTP 上传（编译机访问 GitHub 超时，但 apt 的清华
-  ubuntu-ports 镜像可用，无需换源）。
+- 根因：Gizlet OS 在 2026-12-26 输入层更新（`gizlet/os@0b8f608`，`feat(inputd): unified
+  virtual Xbox 360 gamepad bus, BT/USB drivers & per-controller UI (#389)`）后，
+  `gizlet-inputd` 统一接管实体手柄并导出按系统“交换 A/B 键”处理过的
+  `SDL_GAMECONTROLLERCONFIG`（以及 `GIZLET_SWAP_AB`）。0.1.2 的 `GIZLET_PORT` 又默认
+  `app_swap_abxy=1`、键位图标默认 `switch`（A/B、X/Y 都换），等于在系统映射上再交换
+  一次——两种系统布局总有一种是反的。参考：<https://github.com/gizlet/os/commit/0b8f608>。
+- 输入：删除 `APP_SWAP_ABXY` 默认 1 的覆盖（恢复上游默认 0），删除 `KEYMAP` 默认下标 3
+  （恢复 0 = xbox）。Gizlet 启动（存在 `GIZLET_SWAP_AB`）时，把配置里保存的
+  `app_swap_abxy=true` 强制改为 false，`keymap="switch"` 迁移为 `"xbox"`；设置页的
+  “键位交换”开关在这种环境下隐藏。`KEYMAP` 选项列表恢复为上游的 Xbox/PlayStation/键盘。
+- 提示：`GIZLET_SWAP_AB=1`（系统已交换 A/B）时，xbox 图标使用新字体
+  `keymap_xbox_swap_ab.ttf`：只对调 cmap 的 `E0E0`/`E0E1`（A/B），`E0E2`/`E0E3`（X/Y）
+  不动，所以提示显示“B 确认 / A 返回”；为 0 时继续用上游 `keymap_xbox.ttf`。
+  Borealis 的 `Hint::getKeyIcon` 与 wiliwili `HintLabel` 都走同一套 cmap，无需改它们，
+  也不打开 `swapInputKeys`（避免再次交换输入）。键盘键位图标不受影响。
+- 清理：删除为旧 bug 生成的 `assets/keymap_switch.ttf`、`overlay/resources/i18n/` 的
+  7 份 i18n 和 setting 里的 Switch 选项；`ci/build-wiliwili.sh` 现在只安装
+  `assets/keymap_xbox_swap_ab.ttf`；`ci/stage.py` 校验新字体存在。
+- 限制：每手柄的“独立交换 A/B 键（此手柄）”由 inputd 在写虚拟手柄前交换，应用看不到，
+  提示只按全局 `GIZLET_SWAP_AB`（与 Gizlet Launcher 自身提示同一口径）；输入本身正常。
+  需要带 gizlet-inputd 的新 Gizlet OS。
+- 验证（2026-12-26）：GitHub Actions PR #1 的 `build-gizlet`（run `51897775234`，
+  `pull_request`，只构建不上传）build job 成功（3m01s），upload job 按 `if` 跳过。
+  下载 artifact `gizlet-packages` 检查：
+  `io.github.gizlet-ports.wiliwili-0.1.3-aarch64-unknown-linux-gnu-lite.gzl`，19,495,242 字节，
+  sha256 `127774a74edf6b0b8a79152c4020d91bcb21858177802f1bb695572b23da96bc`；
+  338 个 zip 条目、337 条 CHECKSUMS 全部通过；manifest schema 3，version 0.1.3；
+  `resources/font/keymap_xbox_swap_ab.ttf` 在包内且与 `assets/` 中的文件字节一致，
+  `keymap_switch.ttf` 已不在包内，i18n 里也没有了 switch 键位标签。
+  补丁在干净的 `88e5876`（borealis 子模块 `5f08b28`）上 `git apply --check` 通过；
+  把新补丁反向应用回上游、再正向应用后四个目标文件哈希一致。
+  新字体的 cmap 用 fontTools 校验为 `E0E0→B`、`E0E1→A`、`E0E2→X`、`E0E3→Y`，并渲染确认。
+  `check-project.py .`：0 error / 1 warning（无 web 包，README 已说明无法在浏览器运行）。
 
 ## 依赖
 
@@ -88,7 +115,7 @@ cmake -S <wiliwili> -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 
 ## 打包
 
-1. `make_stage.py`（在编译机上）：
+1. `make_stage.py`：
    - 复制 `build/wiliwili/wiliwili` 到 `stage/bin/`，`strip --strip-unneeded`；
    - 复制 `resources/`（12 MB 未压缩）和 `icon.png`；
    - 从 `ldd` 的 NEEDED 闭包算出所有 Runtime 1 没有的 soname，复制真实文件到 `stage/lib/`，
@@ -115,7 +142,7 @@ python tools/pack_gzl.py <stage> dist
 - ELF：`bin/wiliwili`、`bin/launch` 均为 AArch64 PIE，glibc 符号上限 2.34（Runtime 1
   是 glibc 2.43），GLIBCXX 上限 3.4.30。
 - 依赖闭包无未解析项；zip 测试通过、无符号链接、无 ZIP64、`bin/*` 755、其余 644。
-- 在编译机上用 `Xvfb :99 -screen 0 640x480x24` + `SDL_VIDEODRIVER=x11`
+- 在本地 ARM64 环境用 `Xvfb :99 -screen 0 640x480x24` + `SDL_VIDEODRIVER=x11`
   + `LIBGL_ALWAYS_SOFTWARE=1`（llvmpipe，OpenGL ES 3.2）跑 `stage/bin/wiliwili -d`：
   启动到简体中文主界面（侧栏含 推荐/热门/直播/追番/影视），有配置写入；
   `timeout --preserve-status -s TERM` 发送 SIGTERM 后**退出码 0**，日志出现
@@ -145,10 +172,10 @@ python tools/pack_gzl.py <stage> dist
 
 ## 未验证 / 下一步
 
-- **0.1.2 真机复测**：0.1.0 已由用户在 RG35XX Pro 上确认“可以正常使用”，
-  0.1.1 反馈键位仍相反；0.1.2 新增 Switch 键位图标后还没有真机复测。
-  装好后确认 wiliwili「设置 → 其他设置 → 键位图标」选择 **Switch**（新装默认），
-  且“键位交换”为开；应当实体 A 确认、B 返回。
+- **0.1.3 真机复测**：0.1.0 已由用户在 RG35XX Pro 上确认“可以正常使用”；0.1.1/0.1.2
+  的按键问题已定位为与系统映射的双重交换，到 0.1.3 才改为跟随系统。装到已更新 Gizlet OS
+  的 RG35XX Pro 后，在系统 设置 → 控制（Controls）里分别测“交换 A/B 键”关/开，以及
+  per-controller“独立交换 A/B 键（此手柄）”：确认/返回、屏幕提示、X/Y。0.1.3 尚待真机确认。
 - 0.1.0 已由真机验证：能安装、进入界面；其余项目（播放流畅度、Fn 退出）待用户更详细信息。
 - 有了 Runtime 1 v0.33.0 的 `gizlet-runtime-1.sqfs`（108,658,688 字节，
   `https://gizlet.io/assets/releases/v0.33.0/runtime/gizlet-runtime-1.sqfs`）可做实际

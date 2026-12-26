@@ -1,6 +1,8 @@
+diff --git a/library/borealis/library/lib/platforms/sdl/sdl_ime.cpp b/library/borealis/library/lib/platforms/sdl/sdl_ime.cpp
+index 437156d..be86cd3 100644
 --- a/library/borealis/library/lib/platforms/sdl/sdl_ime.cpp
 +++ b/library/borealis/library/lib/platforms/sdl/sdl_ime.cpp
-@@ -147,7 +147,7 @@
+@@ -147,7 +147,7 @@ namespace brls
          // 更新输入法条位置
          dialog->getLayoutEvent()->subscribe([scale](Point p) {
  #ifndef PS4
@@ -9,9 +11,82 @@
              SDL_SetTextInputRect(&rect);
  #endif
          });
+diff --git a/wiliwili/source/activity/setting_activity.cpp b/wiliwili/source/activity/setting_activity.cpp
+index 171381b..45c7917 100644
+--- a/wiliwili/source/activity/setting_activity.cpp
++++ b/wiliwili/source/activity/setting_activity.cpp
+@@ -3,6 +3,7 @@
+ //
+ 
+ #include <pystring.h>
++#include <cstdlib>
+ #include <borealis/core/i18n.hpp>
+ #include <borealis/core/application.hpp>
+ #include <borealis/core/cache_helper.hpp>
+@@ -518,6 +519,12 @@ void SettingActivity::onContentAvailable() {
+ #endif
+ 
+     /// Swap ABXY
++#ifdef GIZLET_PORT
++    // Gizlet OS owns the A/B layout: gizlet-inputd already swapped the SDL
++    // buttons according to GIZLET_SWAP_AB, so hiding the in-app toggle avoids
++    // a second swap. (GIZLET_SWAP_AB is always set for apps it launches.)
++    if (std::getenv("GIZLET_SWAP_AB")) btnKeymapSwap->setVisibility(brls::Visibility::GONE);
++#endif
+     btnKeymapSwap->init(
+         "wiliwili/setting/app/others/keymap/swap"_i18n, conf.getBoolOption(SettingItem::APP_SWAP_ABXY), [](bool data) {
+             ProgramConfig::instance().setSettingItem(SettingItem::APP_SWAP_ABXY, data);
+diff --git a/wiliwili/source/main.cpp b/wiliwili/source/main.cpp
+index 06f6e54..85ac8a1 100644
+--- a/wiliwili/source/main.cpp
++++ b/wiliwili/source/main.cpp
+@@ -11,6 +11,11 @@
+ 
+ #include <borealis.hpp>
+ 
++#ifdef GIZLET_PORT
++#include <csignal>
++static void gizletTermHandler(int) { brls::Application::quit(); }
++#endif
++
+ #include "utils/config_helper.hpp"
+ #include "utils/activity_helper.hpp"
+ #include "view/mpv_core.hpp"
+@@ -36,6 +41,11 @@ int main(int argc, char* argv[]) {
+     // Load cookies and settings
+     ProgramConfig::instance().init();
+ 
++#ifdef GIZLET_PORT
++    std::signal(SIGTERM, gizletTermHandler);
++    std::signal(SIGINT, gizletTermHandler);
++#endif
++
+     // Init the app and i18n
+     if (!brls::Application::init()) {
+         brls::Logger::error("Unable to init application");
+@@ -100,6 +110,9 @@ int main(int argc, char* argv[]) {
+ 
+     brls::Logger::info("mainLoop done");
+ 
++#ifdef GIZLET_PORT
++    ProgramConfig::instance().save();
++#endif
+     // Cleanup curl and Check whether restart is required
+     ProgramConfig::instance().exit(argv);
+ 
+diff --git a/wiliwili/source/utils/config_helper.cpp b/wiliwili/source/utils/config_helper.cpp
+index 3ff65de..27668b1 100644
 --- a/wiliwili/source/utils/config_helper.cpp
 +++ b/wiliwili/source/utils/config_helper.cpp
-@@ -114,6 +114,22 @@
+@@ -13,6 +13,7 @@
+ #endif
+ 
+ #include <cmath>
++#include <cstdlib>
+ #include <borealis/core/application.hpp>
+ #include <borealis/core/cache_helper.hpp>
+ #include <borealis/core/touch/pan_gesture.hpp>
+@@ -114,6 +115,34 @@ unsigned int sceLibcHeapSize             = 24 * 1024 * 1024;
  #define WILI_DNS_CACHE_TIMEOUT 60000
  #endif
  
@@ -29,39 +104,24 @@
 +#define WILI_VIDEO_QUALITY_DEFAULT 64
 +#define WILI_VIDEO_QUALITY_LANDSCAPE_MAX 64
 +#define WILI_VIDEO_QUALITY_PORTRAIT_MAX 64
++
++// Gizlet OS's gizlet-inputd already applies the system A/B layout when it builds
++// SDL_GAMECONTROLLERCONFIG, so wiliwili must not swap SDL's buttons a second
++// time. Every app launched by the launcher gets GIZLET_SWAP_AB ("0" or "1");
++// when it is 1 the system also swapped A/B, so the physical label of logical A
++// (confirm) is B.
++static bool gizletSystemInput() { return getenv("GIZLET_SWAP_AB") != nullptr; }
++
++static bool gizletSwapAb() {
++    const char* swap = getenv("GIZLET_SWAP_AB");
++    return swap != nullptr && std::string(swap) == "1";
++}
 +#endif
 +
  using namespace brls::literals;
  
  std::unordered_map<SettingItem, ProgramOption> ProgramConfig::SETTING_MAP = {
-@@ -142,7 +158,11 @@
-     {SettingItem::APP_THEME, {"app_theme", {"auto", "light", "dark"}, {}, 0}},
-     {SettingItem::APP_RESOURCES, {"app_resources", {}, {}, 0}},
-     {SettingItem::APP_UI_SCALE, {"app_ui_scale", {"544p", "720p", "900p", "1080p"}, {}, WILI_UI_SCALE_DEFAULT}},
--    {SettingItem::KEYMAP, {"keymap", {"xbox", "ps", "keyboard"}, {}, 0}},
-+#ifdef GIZLET_PORT
-+    {SettingItem::KEYMAP, {"keymap", {"xbox", "ps", "keyboard", "switch"}, {}, 3}},
-+#else
-+    {SettingItem::KEYMAP, {"keymap", {"xbox", "ps", "keyboard", "switch"}, {}, 0}},
-+#endif
-     {SettingItem::HOME_WINDOW_STATE, {"home_window_state", {}, {}, 0}},
-     {SettingItem::DLNA_IP, {"dlna_ip", {}, {}, 0}},
-     {SettingItem::DLNA_NAME, {"dlna_name", {}, {}, 0}},
-@@ -170,7 +190,13 @@
-     {SettingItem::SHORTCUT_VIDEO_PAUSE, {"shortcut_video_pause", {}, {}, 0}},
- 
-     /// bool
-+#ifdef GIZLET_PORT
-+    // RG35XX Pro / H700 has the Nintendo-labelled (BAYX) layout: SDL's positional
-+    // A (south) is the physical B key. Swap logical A/B and X/Y so on-screen hints match.
-+    {SettingItem::APP_SWAP_ABXY, {"app_swap_abxy", {}, {}, 1}},
-+#else
-     {SettingItem::APP_SWAP_ABXY, {"app_swap_abxy", {}, {}, 0}},
-+#endif
-     {SettingItem::GAMEPAD_VIBRATION, {"gamepad_vibration", {}, {}, 1}},
- #if defined(IOS) || defined(__PSV__)
-     {SettingItem::HIDE_BOTTOM_BAR, {"hide_bottom_bar", {}, {}, 1}},
-@@ -178,7 +204,7 @@
+@@ -178,7 +207,7 @@ std::unordered_map<SettingItem, ProgramOption> ProgramConfig::SETTING_MAP = {
      {SettingItem::HIDE_BOTTOM_BAR, {"hide_bottom_bar", {}, {}, 0}},
  #endif
      {SettingItem::HIDE_FPS, {"hide_fps", {}, {}, 1}},
@@ -70,7 +130,7 @@
      // mac使用原生全屏按钮效果更好，不通过软件来控制
      // win32 debug 模式不全屏，调试时会挡住 vs
      {SettingItem::FULLSCREEN, {"fullscreen", {}, {}, 0}},
-@@ -241,9 +267,9 @@
+@@ -241,9 +270,9 @@ std::unordered_map<SettingItem, ProgramOption> ProgramConfig::SETTING_MAP = {
      },
      {SettingItem::PLAYER_VOLUME, {"player_volume", {}, {}, 0}},
      {SettingItem::TEXTURE_CACHE_NUM, {"texture_cache_num", {}, {}, 0}},
@@ -83,67 +143,45 @@
      {SettingItem::IMAGE_REQUEST_THREADS,
       {"image_request_threads",
  #if defined(__SWITCH__) || defined(__PSV__)
-@@ -1078,11 +1104,17 @@
- #if defined(__PSV__) || defined(PS4)
-         brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_ps.ttf");
- #else
+@@ -496,6 +525,21 @@ void ProgramConfig::load() {
+         brls::Logger::info("Load config from: {}", path);
+     }
+ 
 +#ifdef GIZLET_PORT
-+        std::string icon = getSettingItem(SettingItem::KEYMAP, std::string{"switch"});
-+#else
-         std::string icon = getSettingItem(SettingItem::KEYMAP, std::string{"xbox"});
++    // 0.1.2 and earlier swapped buttons inside wiliwili and could save those
++    // defaults (app_swap_abxy=true, keymap="switch") to wiliwili_config.json.
++    // Gizlet OS now maps the buttons before SDL sees them, so migrate those
++    // values or returning users would still get a second, opposite swap.
++    if (setting.is_object()) {
++        if (setting.contains("keymap") && setting["keymap"] == "switch") setting["keymap"] = "xbox";
++        if (gizletSystemInput() && setting.contains("app_swap_abxy")) setting["app_swap_abxy"] = false;
++    }
++    if (gizletSystemInput()) {
++        brls::Logger::info("Gizlet OS SDL gamepad mapping active (GIZLET_SWAP_AB={}); wiliwili app_swap_abxy is off",
++                           gizletSwapAb() ? 1 : 0);
++    }
 +#endif
++
+     // 初始化代理
+     // 默认加载环境变量
+     const char* http_proxy  = getenv("http_proxy");
+@@ -1080,7 +1124,19 @@ void ProgramConfig::init() {
+ #else
+         std::string icon = getSettingItem(SettingItem::KEYMAP, std::string{"xbox"});
          if (icon == "xbox") {
++#ifdef GIZLET_PORT
++            // GIZLET_SWAP_AB=1 means SDL's A (confirm) comes from the physical B
++            // button. Borealis still asks for the logical A/B glyphs, so use a
++            // keymap font that swaps only A/B and leaves X/Y alone. Input stays
++            // unswapped in wiliwili; only the drawn label changes.
++            if (gizletSwapAb()) {
++                brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_xbox_swap_ab.ttf");
++            } else {
++                brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_xbox.ttf");
++            }
++#else
              brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_xbox.ttf");
++#endif
          } else if (icon == "ps") {
              brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_ps.ttf");
-+        } else if (icon == "switch") {
-+            brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/keymap_switch.ttf");
          } else {
-             brls::Application::setHintsLiteMode(true);
-             if (getBoolOption(SettingItem::APP_SWAP_ABXY)) {
---- a/wiliwili/source/main.cpp
-+++ b/wiliwili/source/main.cpp
-@@ -10,6 +10,11 @@
- */
- 
- #include <borealis.hpp>
-+
-+#ifdef GIZLET_PORT
-+#include <csignal>
-+static void gizletTermHandler(int) { brls::Application::quit(); }
-+#endif
- 
- #include "utils/config_helper.hpp"
- #include "utils/activity_helper.hpp"
-@@ -35,6 +40,11 @@
- 
-     // Load cookies and settings
-     ProgramConfig::instance().init();
-+
-+#ifdef GIZLET_PORT
-+    std::signal(SIGTERM, gizletTermHandler);
-+    std::signal(SIGINT, gizletTermHandler);
-+#endif
- 
-     // Init the app and i18n
-     if (!brls::Application::init()) {
-@@ -100,6 +110,9 @@
- 
-     brls::Logger::info("mainLoop done");
- 
-+#ifdef GIZLET_PORT
-+    ProgramConfig::instance().save();
-+#endif
-     // Cleanup curl and Check whether restart is required
-     ProgramConfig::instance().exit(argv);
- 
---- a/wiliwili/source/activity/setting_activity.cpp
-+++ b/wiliwili/source/activity/setting_activity.cpp
-@@ -504,6 +504,7 @@
-                              "wiliwili/setting/app/others/keymap/xbox"_i18n,
-                              "wiliwili/setting/app/others/keymap/ps"_i18n,
-                              "wiliwili/setting/app/others/keymap/keyboard"_i18n,
-+                             "wiliwili/setting/app/others/keymap/switch"_i18n,
-                          },
-                          keyIndex, [](int data) {
-                              if (keyIndex == data) return false;
