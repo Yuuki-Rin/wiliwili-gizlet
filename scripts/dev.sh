@@ -27,7 +27,9 @@ case "$cmd" in
     python - <<'PY'
 import hashlib, json, zipfile
 from pathlib import Path
-root = Path(__file__).resolve().parent.parent
+# dev.sh has already cd'd to the repository root. In a heredoc __file__ is
+# <stdin>, whose parent is not the repo, so use the current directory.
+root = Path.cwd()
 pkgs = sorted((root / "dist").glob("*.gzl"))
 if not pkgs:
     raise SystemExit("test: no .gzl in dist/")
