@@ -9,7 +9,7 @@
 - 仓库已绑定到 hosted gizlet：push `main` 时，构建成功后还有 `upload` job 调用
   `gizlet/.github/.github/workflows/hosted-build.yml@latest`（job 权限
   `id-token: write`），自动把 `gizlet-packages` 上传为下一个 **dev** 构建
-  `v0.1.4-dev.N`（N 由 Gizlet 分配，是该 gizlet 的全局构建号，不随版本重置）。
+  `v0.1.5-dev.N`（N 由 Gizlet 分配，是该 gizlet 的全局构建号，不随版本重置）。
   PR 和 `workflow_dispatch` 不会上传。
   **stable 不会自动切**，要手动执行 `gizlet-publish.py stable --build N` 或在控制台切换。
 - 入口脚本：`ci/build.sh`，和本地（Linux aarch64）用同一套：
@@ -33,7 +33,34 @@
   （`gizlet-publish.py status` 显示 `GitHub: github.com/Yuuki-Rin/wiliwili-gizlet
   (its pushes to the default branch upload dev builds)`）；workflow 增加 `upload` job。
 
-## 0.1.4 播放期间保持唤醒（当前）
+## 0.1.5 Gizlet OS 0.37 输入映射适配（当前）
+
+- 现象（0.37 真机）：不管系统“交换 A/B 键”开关，wiliwili 都是实体 B 确认、A 返回；
+  开关为 1 时提示（B 确认）与实际一致，为 0 时提示（A 确认）与实际相反。
+- 根因：`gizlet/os` `v0.37.0`（`8785357`，`feat(inputd): emit standard Linux xpad
+  Xbox 360 wire codes and drop SDL_GAMECONTROLLERCONFIG override (#409)`）起，虚拟手柄
+  改成标准 xpad 线序（b0=物理南、b1=物理东、b2=物理西、b3=物理北），并且启动器不再
+  注入 `SDL_GAMECONTROLLERCONFIG`；全局 A/B 交换只通过 `GIZLET_SWAP_AB` 告知应用。
+  SDL 默认映射下 A=south（实体 B）、B=east（实体 A）、X=west（实体 Y）、Y=north（实体 X），
+  所以实际总是“实体 B 确认”，X/Y 也和实体标注相反。
+- 修法：不改 wiliwili 的逻辑映射和提示字体，在 `bin/launch`（`launch/launch.c`）里检测
+  `SDL_GAMECONTROLLERCONFIG`：如果不存在且 `GIZLET_SWAP_AB` 存在，就给虚拟手柄的两个
+  GUID（`030081b85e0400008e02000010010000`、`030000005e0400008e02000010010000`）注入
+  完整映射：`GIZLET_SWAP_AB=0` → `a:b1,b:b0,x:b3,y:b2`；`=1` →
+  `a:b0,b:b1,x:b3,y:b2`。其余按键/摇杆/扳机沿用 0.36 的映射尾部。0.36 及更早系统已
+  注入映射（或没有 `GIZLET_SWAP_AB`）时 launch 不覆盖。
+- 结果：0.37 下开关 0 = 实体 A 确认 / B 返回，1 = 实体 B 确认 / A 返回；X=物理北键、
+  Y=物理西键。提示字体仍按 `GIZLET_SWAP_AB` 选（1 时 `keymap_xbox_swap_ab.ttf`）。
+- 验证（2026-12-29，本地 aarch64 测试机）：`launch/launch.c` 用 `-O2 -s -Wall -Wextra`
+  编译无告警；用假的 `GIZLET_RUNTIME_1/bin/gizlet-run` 跑了四种情况（0.37 的
+  `GIZLET_SWAP_AB=0`、`=1`，已有 `SDL_GAMECONTROLLERCONFIG` 不覆盖，无 `GIZLET_SWAP_AB`
+  不设置）全部通过，两种映射都包含 CRC 与零 CRC 两个虚拟手柄 GUID。测试机的 SDL2
+  `SDL_GameControllerMappingForGUID` 也能解析并返回注入的两条映射。复用已编好的
+  wiliwili 二进制重新 stage+pack（10 秒），`scripts/dev.sh test` 通过（340 个条目，
+  manifest version 0.1.5）。wiliwili 本体源码未变；GitHub Actions 的正式构建/上传见
+  run 结果。
+
+## 0.1.4 播放期间保持唤醒
 
 - 现象：视频/音频一直“挂着”播放、长时间没有按键时，Gizlet 的空闲计时器仍会息屏并休眠。
   原因：Gizlet OS 的 `gizlet-power` 不会自动检测应用的播放状态，也不跟随 SDL 的

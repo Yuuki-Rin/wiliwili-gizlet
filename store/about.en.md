@@ -17,10 +17,10 @@ instructions are shipped with the project (`patches/gizlet-port.patch`,
 - Play **720P / 480P** videos with wiliwili's danmaku, comments, favourites
   and history features (anything that needs text input is unavailable on this handheld)
 - Defaults tuned for a 640×480 screen: 544p logical UI scale, fullscreen
-- **Button mapping follows Gizlet OS**: wiliwili uses the system's SDL mapping
-  without swapping again. The on-screen hints name the physical buttons —
-  A confirms / B goes back normally, and B confirms / A goes back when the
-  system "Swap A/B" option is on (X/Y are unchanged)
+- **Button mapping follows Gizlet OS**: works with both Gizlet OS 0.36 and the
+  standard Xbox input layout introduced in 0.37. The on-screen hints name the
+  physical buttons — A confirms / B goes back normally, and B confirms / A goes
+  back when the system "Swap A/B" option is on; X/Y match the handheld's labels
 - **Stays awake while playing**: playback holds Gizlet OS's `awake` power
   lease, so the device does not dim or idle-sleep; pausing, stopping or
   leaving the app releases it (the power key still sleeps the device)

@@ -30,19 +30,28 @@ libSDL2 is used. Build entry point: `ci/build.sh`
 ## Key facts
 
 - Gizlet id is `io.github.gizlet-ports.wiliwili`; it must never change after
-  publishing. Version is 0.1.4. Store route: **hosted gizlet** (no GitHub CI).
+  publishing. Version is 0.1.5. Store route: **hosted gizlet** (no GitHub CI).
 - Build defines `GIZLET_PORT`: 960×544 logical UI, 720P default/max quality,
   fullscreen on, software decode (`player_low_quality=1`, `player_hwdec=0`),
   upstream defaults `app_swap_abxy=0` and keymap `"xbox"` (options:
   Xbox/PlayStation/keyboard). The old `"switch"` keymap option, its font and the
   i18n overlay are gone.
 - **Button mapping is owned by Gizlet OS.** `gizlet-inputd` exposes a virtual
-  Xbox 360 pad and the launcher exports `SDL_GAMECONTROLLERCONFIG` (system
-  "Swap A/B" already applied) plus `GIZLET_SWAP_AB=0|1` (`1` when the system
-  swapped A/B, so confirm is the physical B button). wiliwili must NOT swap A/B
-  or X/Y itself; `app_swap_abxy` stays 0. `config_helper.cpp` reads
-  `GIZLET_SWAP_AB`: with `1` the hint font is `keymap_xbox_swap_ab.ttf`
-  (A/B labels swapped only; X/Y unchanged), with `0` it is `keymap_xbox.ttf`.
+  Xbox 360 pad and the launcher exports `GIZLET_SWAP_AB=0|1` (`1` when the
+  system swapped A/B, so confirm is the physical B button).
+  - Gizlet OS 0.36 and earlier also export `SDL_GAMECONTROLLERCONFIG` with the
+    mapping already applied. Leave that env untouched; wiliwili must NOT swap
+    A/B or X/Y itself (`app_swap_abxy` stays 0).
+  - Gizlet OS 0.37 (commit 8785357) removed the SDL mapping env and switched
+    the vpad to standard xpad wire codes (b0=south, b1=east, b2=west, b3=north).
+    `launch/launch.c` then synthesizes `SDL_GAMECONTROLLERCONFIG` from
+    `GIZLET_SWAP_AB`: `0` → `a:b1,b:b0,x:b3,y:b2`, `1` →
+    `a:b0,b:b1,x:b3,y:b2` (CRC and zero-CRC vpad GUIDs, full mapping tail).
+    It checks `SDL_GAMECONTROLLERCONFIG` first, so an existing OS mapping is
+    never overwritten.
+  - `config_helper.cpp` reads `GIZLET_SWAP_AB` for hint fonts: with `1` the
+    font is `keymap_xbox_swap_ab.ttf` (A/B labels swapped only; X/Y unchanged),
+    with `0` it is `keymap_xbox.ttf`.
   When `GIZLET_SWAP_AB` is present, a saved `app_swap_abxy=true` is forced to
   false, a saved `keymap="switch"` migrates to `"xbox"`, and the "键位交换"
   toggle is hidden in settings. Per-controller `swap_ab` in inputd is applied
@@ -59,7 +68,8 @@ libSDL2 is used. Build entry point: `ci/build.sh`
   keeps the screen on, while the power key still sleeps. Do not send
   `screen off`: background/locked-screen listening is not supported.
 - App entry is `bin/launch`: it sets `LD_LIBRARY_PATH=$GIZLET_APP_DIR/lib`,
-  `SDL_VIDEODRIVER=kmsdrm`, `SDL_AUDIODRIVER=alsa`, then execs
+  `SDL_VIDEODRIVER=kmsdrm`, `SDL_AUDIODRIVER=alsa`, supplies the SDL vpad
+  mapping on Gizlet OS 0.37+ (see above), then execs
   `$GIZLET_RUNTIME_1/bin/gizlet-run $GIZLET_APP_DIR/bin/wiliwili`.
 - Only 20 non-Runtime-1 libs are bundled in `lib/`; never bundle libc, libstdc++,
   SDL2, Mesa, ALSA or PipeWire (Runtime 1 provides them).
@@ -70,7 +80,7 @@ libSDL2 is used. Build entry point: `ci/build.sh`
   public, default branch `main`), bound to the hosted gizlet. Pushing to `main`
   runs the `build-gizlet` workflow: `build` -> `upload` (OIDC via
   `gizlet/.github/.github/workflows/hosted-build.yml@latest`) and the `.gzl`
-  becomes the next dev build `v0.1.4-dev.N`; N is the gizlet's global build
+  becomes the next dev build `v0.1.5-dev.N`; N is the gizlet's global build
   number and does not reset when the version changes. PRs / `workflow_dispatch`
   build only.
   `stable` is NOT switched automatically: use `gizlet-publish.py stable --build N`
